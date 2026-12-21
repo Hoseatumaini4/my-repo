@@ -1,4 +1,4 @@
-// AI tutor endpoint: passcode protected, calls Vercel AI Gateway.
+// AI tutor endpoint: passcode protected, calls the Gemini API.
 import { timingSafeEqual } from 'node:crypto';
 
 const same = (a, b) => {
@@ -18,16 +18,26 @@ export default async function handler(req, res) {
     JSON.stringify(messages).length < 40000;
   if (!valid) return res.status(400).json({ error: 'The message is too long. Shorten it and retry.' });
 
-  const token = process.env.AI_GATEWAY_API_KEY || req.headers['x-vercel-oidc-token'] || process.env.VERCEL_OIDC_TOKEN;
-  const r = await fetch('https://ai-gateway.vercel.sh/v1/chat/completions', {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return res.status(503).json({ error: 'Add GEMINI_API_KEY to this Vercel project, then redeploy.' });
+
+  const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
     method: 'POST',
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ model: 'anthropic/claude-haiku-5.5', max_tokens: 900, messages }),
+    headers: { 'x-goog-api-key': key, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      contents: messages.map(m => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] })),
+      generationConfig: { maxOutputTokens: 4000 },
+    }),
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
-    console.error('gateway', r.status, JSON.stringify(j.error || j).slice(0, 500));
-    return res.status(502).json({ error: `The AI service refused the request (${r.status}). Check AI Gateway in your Vercel dashboard.` });
+    console.error('gemini', r.status, String(j.error?.message || '').slice(0, 300));
+    return res.status(502).json({ error: r.status === 429
+      ? 'Gemini usage limit reached. Try again later.'
+      : `Gemini refused the request (${r.status}). Check the key and model.` });
   }
-  return res.status(200).json({ text: j.choices?.[0]?.message?.content || '' });
+  const text = (j.candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join('');
+  if (!text) return res.status(502).json({ error: 'Gemini returned an empty answer. Try asking again.' });
+  return res.status(200).json({ text });
 }
