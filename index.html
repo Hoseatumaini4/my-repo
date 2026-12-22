@@ -1,4 +1,4 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-180.png"><meta name="theme-color" content="#0b6e69"><meta name="apple-mobile-web-app-title" content="Skills Lab"><style>body{margin:0}[hidden]{display:none!important}</style></head><body>
 <title>Data Skills Lab</title>
 <meta name="claude:search" content="Practice app for data science skills in Python, R, SQL, Hadoop, Spark and cloud, with exercises, a live SQL runner, progress tracking and an AI tutor.">
 <meta name="claude:viewport-fit-sides" content="cover">
@@ -240,4 +240,5 @@ const practice=e=>(e.track==='SQL'||e.lang==='sql'?D.sqlset:e.setup)+'\n'+$('cod
   if(document.activeElement!==$('code'))open(cur);else nav()}catch(e){$('save').textContent='Could not load saved progress.'}
 })();
 </script>
+<script>if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});</script>
 </body></html>
