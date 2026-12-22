@@ -1,0 +1,260 @@
+{
+ "id": "apps",
+ "prefix": "ap",
+ "title": "App development",
+ "about": "Turn analysis into apps: APIs, dashboards, databases, testing, Git and deployment.",
+ "chapters": [
+  {
+   "title": "Planning a data app",
+   "level": 1,
+   "text": "## Start with the user\nWrite one sentence: who uses it, what they decide, how often.\n\n## Smallest useful version\nOne question answered well beats ten half built pages.\n\n## Parts\n- Data source.\n- Processing.\n- Storage.\n- Interface or API.\n- Monitoring.\n\n## Choosing tools\nStreamlit or Shiny for internal dashboards; FastAPI when other programs need the result; a warehouse query and BI tool when no custom app is needed.\n\n## Common mistakes\n- Building before seeing the data.\n- No definition of done.\n\n## Interview angle\nDescribe a project by the decision it improved.",
+   "lang": "text",
+   "code": "Project: Daily sales monitor\nUser: shop manager, every morning\nQuestion: Which branch is below target?\nData: orders table, refreshed nightly\nFirst version: one table and one chart\nDone when: figures match the finance report\nLater: alerts, forecasts",
+   "task": "Write a similar brief for a stock-out warning app.",
+   "solution": "Project: Stock-out warning\nUser: store keeper, every morning\nQuestion: Which items run out within 7 days?\nData: stock and sales tables, refreshed nightly\nFirst version: one list sorted by days left\nDone when: it matches a manual count\nLater: reorder suggestions",
+   "hint": "Start with user and question.",
+   "quiz": [
+    [
+     "What comes first?",
+     "The user and their decision."
+    ],
+    [
+     "When is FastAPI suitable?",
+     "When programs need the result."
+    ],
+    [
+     "Why a small first version?",
+     "To get feedback early."
+    ]
+   ],
+   "run": false,
+   "id": "ap01",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "APIs with FastAPI",
+   "level": 2,
+   "text": "## HTTP basics\n**GET** reads, **POST** creates or submits. Status 200 is success, 404 not found, 422 invalid input, 500 server error.\n\n## FastAPI\nDecorate a function to make a route. Type hints validate inputs automatically, and /docs shows interactive documentation.\n\n## Running\nuvicorn main:app --reload\n\n## Common mistakes\n- Returning 200 for errors.\n- Loading a model on every request. Load it once at start.\n\n## Interview angle\nExplain REST resources and status codes.",
+   "lang": "python",
+   "code": "from fastapi import FastAPI, HTTPException\nfrom fastapi.testclient import TestClient\n\napp = FastAPI()\nSTOCK = {\"rice\": 12}\n\n@app.get(\"/stock/{item}\")\ndef stock(item: str):\n    if item not in STOCK:\n        raise HTTPException(404, \"unknown item\")\n    return {\"item\": item, \"qty\": STOCK[item]}\n\nclient = TestClient(app)\nfor path in [\"/stock/rice\", \"/stock/oil\"]:\n    r = client.get(path)\n    print(r.status_code, r.json())",
+   "task": "Add GET /square/{n} returning n squared and test it with 4.",
+   "solution": "from fastapi import FastAPI\nfrom fastapi.testclient import TestClient\napp = FastAPI()\n\n@app.get(\"/square/{n}\")\ndef square(n: int):\n    return {\"result\": n * n}\n\nprint(TestClient(app).get(\"/square/4\").json())",
+   "hint": "Type n as int.",
+   "quiz": [
+    [
+     "Status for not found?",
+     "404"
+    ],
+    [
+     "What do type hints do in FastAPI?",
+     "Validate input."
+    ],
+    [
+     "Where are the automatic docs?",
+     "/docs"
+    ]
+   ],
+   "run": true,
+   "id": "ap02",
+   "output": "200 {'item': 'rice', 'qty': 12}\n404 {'detail': 'unknown item'}",
+   "solution_output": "{'result': 16}"
+  },
+  {
+   "title": "Dashboards with Streamlit",
+   "level": 2,
+   "text": "## The model\nA Streamlit script runs top to bottom. Each widget change **reruns** it.\n\n## Useful calls\nst.title, st.selectbox, st.metric, st.dataframe, st.line_chart.\n\n## Caching\nUse @st.cache_data for loading data, and st.session_state to keep values between reruns.\n\n## Running\nstreamlit run app.py\n\n## Common mistakes\n- No caching, so every click reloads everything.\n- Too many numbers with no hierarchy.\n\n## Interview angle\nExplain the rerun model and why caching matters.",
+   "lang": "python",
+   "code": "import pandas as pd\nimport streamlit as st\n\n@st.cache_data\ndef load():\n    return pd.DataFrame({\"city\": [\"Nairobi\", \"Arusha\", \"Nairobi\"], \"sales\": [10, 7, 5]})\n\nst.title(\"Sales\")\ndf = load()\ncity = st.selectbox(\"City\", sorted(df[\"city\"].unique()))\nshown = df[df[\"city\"] == city]\nst.metric(\"Total\", int(shown[\"sales\"].sum()))\nst.dataframe(shown)",
+   "task": "Add a slider \"Minimum sales\" from 0 to 10 that filters the table.",
+   "solution": "import pandas as pd\nimport streamlit as st\n\ndf = pd.DataFrame({\"city\": [\"Nairobi\", \"Arusha\", \"Nairobi\"], \"sales\": [10, 7, 5]})\nleast = st.slider(\"Minimum sales\", 0, 10, 0)\nst.dataframe(df[df[\"sales\"] >= least])",
+   "hint": "st.slider returns the chosen value.",
+   "quiz": [
+    [
+     "What happens on widget change?",
+     "The script reruns."
+    ],
+    [
+     "How to cache data?",
+     "@st.cache_data"
+    ],
+    [
+     "How to run?",
+     "streamlit run app.py"
+    ]
+   ],
+   "run": false,
+   "id": "ap03",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Databases from applications",
+   "level": 2,
+   "text": "## Connecting\nPython database libraries share a pattern: connect, execute, fetch, commit.\n\n## Parameters\nAlways pass values with placeholders. Joining strings allows **SQL injection**.\n\n## Transactions\nChanges succeed or fail together. In sqlite3, \"with con:\" commits or rolls back.\n\n## In production\nUse a server database such as PostgreSQL, a connection pool and migrations.\n\n## Common mistakes\n- Forgetting to commit.\n- Passwords in source code.\n\n## Interview angle\nShow how a parameter stops injection.",
+   "lang": "python",
+   "code": "import sqlite3\ncon = sqlite3.connect(\":memory:\")\nwith con:\n    con.execute(\"CREATE TABLE users (name TEXT, role TEXT)\")\n    con.executemany(\"INSERT INTO users VALUES (?, ?)\", [(\"asha\", \"admin\"), (\"juma\", \"viewer\")])\n\nevil = \"x' OR '1'='1\"\nunsafe = con.execute(f\"SELECT name FROM users WHERE name = '{evil}'\").fetchall()\nsafe = con.execute(\"SELECT name FROM users WHERE name = ?\", (evil,)).fetchall()\nprint(len(unsafe), len(safe))",
+   "task": "Create a table t(n), insert 1, 2, 3 and print the sum of values above a parameter of 1.",
+   "solution": "import sqlite3\ncon = sqlite3.connect(\":memory:\")\ncon.execute(\"CREATE TABLE t (n INT)\")\ncon.executemany(\"INSERT INTO t VALUES (?)\", [(1,), (2,), (3,)])\nprint(con.execute(\"SELECT SUM(n) FROM t WHERE n > ?\", (1,)).fetchone()[0])",
+   "hint": "A one-value tuple needs a trailing comma.",
+   "quiz": [
+    [
+     "What prevents SQL injection?",
+     "Parameterised queries."
+    ],
+    [
+     "What does a transaction guarantee?",
+     "All or nothing."
+    ],
+    [
+     "Where do passwords belong?",
+     "Environment or secret store."
+    ]
+   ],
+   "run": true,
+   "id": "ap04",
+   "output": "2 0",
+   "solution_output": "5"
+  },
+  {
+   "title": "Serving a model",
+   "level": 3,
+   "text": "## Save and load\nTrain once, save the whole **pipeline** with joblib, and load it in the service. Only load files you trust: loading can run code.\n\n## Validate input\nReject missing or impossible values before predicting.\n\n## Return\nThe prediction, the probability and the model version.\n\n## Common mistakes\n- Preprocessing rewritten by hand in the service.\n- Different library versions between training and serving.\n\n## Interview angle\nExplain how you would roll back a bad model.",
+   "lang": "python",
+   "code": "import io, joblib\nfrom sklearn.pipeline import make_pipeline\nfrom sklearn.preprocessing import StandardScaler\nfrom sklearn.linear_model import LogisticRegression\n\nmodel = make_pipeline(StandardScaler(), LogisticRegression()).fit([[1], [2], [7], [8]], [0, 0, 1, 1])\nbuf = io.BytesIO()\njoblib.dump(model, buf)\nbuf.seek(0)\nserved = joblib.load(buf)\n\ndef predict(hours):\n    if not 0 <= hours <= 24:\n        return {\"error\": \"hours out of range\"}\n    return {\"pass\": int(served.predict([[hours]])[0]), \"version\": \"v1\"}\n\nprint(predict(7.5))\nprint(predict(40))",
+   "task": "Write a check that returns \"bad\" for negative age and \"ok\" otherwise; print both cases.",
+   "solution": "def check(age):\n    return \"bad\" if age < 0 else \"ok\"\nprint(check(-1))\nprint(check(30))",
+   "hint": "A conditional expression.",
+   "quiz": [
+    [
+     "What should you save?",
+     "The whole pipeline."
+    ],
+    [
+     "Why include a version?",
+     "To trace and roll back."
+    ],
+    [
+     "Is loading any model file safe?",
+     "No, only trusted ones."
+    ]
+   ],
+   "run": true,
+   "id": "ap05",
+   "output": "{'pass': 1, 'version': 'v1'}\n{'error': 'hours out of range'}",
+   "solution_output": "bad\nok"
+  },
+  {
+   "title": "Testing and logging",
+   "level": 2,
+   "text": "## Test levels\n- **Unit**: one function.\n- **Integration**: parts together, such as API and database.\n- **End to end**: what a user does.\n\n## Data checks\nTest schema, ranges, uniqueness and row counts, not only code.\n\n## Logging\nUse logging with levels INFO, WARNING and ERROR. Log counts and identifiers, never passwords or personal data.\n\n## Common mistakes\n- Catching every exception and saying nothing.\n- Only testing the happy path.\n\n## Interview angle\nDescribe a bug a test would have caught.",
+   "lang": "python",
+   "code": "import logging, sys\nlogging.basicConfig(stream=sys.stdout, format=\"%(levelname)s %(message)s\", level=logging.INFO)\n\ndef clean(rows):\n    good = [r for r in rows if r.get(\"qty\", -1) >= 0]\n    logging.info(\"kept %d of %d\", len(good), len(rows))\n    if len(good) < len(rows):\n        logging.warning(\"dropped %d rows\", len(rows) - len(good))\n    return good\n\nassert clean([{\"qty\": 1}, {\"qty\": -2}, {}]) == [{\"qty\": 1}]\nassert clean([]) == []\nprint(\"tests passed\")",
+   "task": "Assert that a function add(a, b) gives 5 for 2 and 3, then print \"ok\".",
+   "solution": "def add(a, b):\n    return a + b\nassert add(2, 3) == 5\nprint(\"ok\")",
+   "hint": "assert stops on a false condition.",
+   "quiz": [
+    [
+     "What does a unit test cover?",
+     "One function."
+    ],
+    [
+     "What must never be logged?",
+     "Passwords and personal data."
+    ],
+    [
+     "Why test empty input?",
+     "It is a common edge case."
+    ]
+   ],
+   "run": true,
+   "id": "ap06",
+   "output": "INFO kept 1 of 3\nWARNING dropped 2 rows\nINFO kept 0 of 0\ntests passed",
+   "solution_output": "ok"
+  },
+  {
+   "title": "Git and collaboration",
+   "level": 1,
+   "text": "## Core cycle\nChange, add, commit, push. A **commit** is a saved snapshot with a message.\n\n## Branches\nWork on a branch, open a **pull request**, get a review, then merge.\n\n## Keep out of Git\nSecrets, large data and generated files. List them in .gitignore.\n\n## Fixing mistakes\ngit restore undoes uncommitted changes (they are lost). git revert undoes a commit safely by adding a new one.\n\n## Common mistakes\n- Huge commits with vague messages.\n- Force-pushing a shared branch.\n\n## Interview angle\nExplain merge versus rebase at a high level.",
+   "lang": "text",
+   "code": "git switch -c add-sales-chart\ngit status\ngit add app.py\ngit commit -m \"Add sales chart by city\"\ngit push -u origin add-sales-chart\ngit log --oneline",
+   "task": "Write commands to create a branch fix-total, commit report.py and push it.",
+   "solution": "git switch -c fix-total\ngit add report.py\ngit commit -m \"Fix total\"\ngit push -u origin fix-total",
+   "hint": "switch -c, add, commit, push.",
+   "quiz": [
+    [
+     "What file lists ignored paths?",
+     ".gitignore"
+    ],
+    [
+     "Safe way to undo a shared commit?",
+     "git revert"
+    ],
+    [
+     "What is a pull request?",
+     "A request to review and merge."
+    ]
+   ],
+   "run": false,
+   "id": "ap07",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Configuration and secrets",
+   "level": 2,
+   "text": "## Separate config from code\nThe same code should run in development and production. Put settings in **environment variables**.\n\n## Secrets\nNever commit them. Use .env locally (ignored by Git) and a secret store in production. Rotate any that leak.\n\n## Fail early\nCheck required settings at start, with a clear message.\n\n## Common mistakes\n- Printing secrets in logs.\n- Secrets in front-end code, where every visitor can read them.\n\n## Interview angle\nSay what you would do after committing a key: revoke it; deleting the file is not enough.",
+   "lang": "python",
+   "code": "import os\nos.environ[\"APP_MODE\"] = \"dev\"\nos.environ.pop(\"API_KEY\", None)\n\ndef setting(name):\n    value = os.environ.get(name)\n    if value is None:\n        raise KeyError(f\"Missing setting {name}\")\n    return value\n\nprint(setting(\"APP_MODE\"))\ntry:\n    setting(\"API_KEY\")\nexcept KeyError as e:\n    print(e.args[0])",
+   "task": "Read PORT from the environment with default \"8000\" and print it as an int.",
+   "solution": "import os\nos.environ.pop(\"PORT\", None)\nprint(int(os.environ.get(\"PORT\", \"8000\")))",
+   "hint": "Environment values are text.",
+   "quiz": [
+    [
+     "Where do secrets go locally?",
+     "An ignored .env file."
+    ],
+    [
+     "Is front-end code private?",
+     "No."
+    ],
+    [
+     "First step after a leaked key?",
+     "Revoke it."
+    ]
+   ],
+   "run": true,
+   "id": "ap08",
+   "output": "dev\nMissing setting API_KEY",
+   "solution_output": "8000"
+  },
+  {
+   "title": "Deployment",
+   "level": 3,
+   "text": "## Options\n- Static sites and serverless: Vercel, Netlify.\n- Containers: Cloud Run, ECS, Azure Container Apps.\n- Dashboards: Streamlit Community Cloud, Posit Connect.\n\n## Pipeline\n**CI** runs tests on every push; **CD** releases when they pass.\n\n## After release\nWatch errors, speed and usage. Keep the previous version ready to restore.\n\n## Common mistakes\n- Deploying by hand with no record.\n- No health check.\n\n## Interview angle\nDescribe how you release and how you roll back.",
+   "lang": "text",
+   "code": "name: ci\non: [push]\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: \"3.13\"\n      - run: pip install -r requirements.txt\n      - run: pytest",
+   "task": "Add a step that runs \"ruff check .\" before the tests (write the two run lines).",
+   "solution": "      - run: ruff check .\n      - run: pytest",
+   "hint": "Steps run in order.",
+   "quiz": [
+    [
+     "What does CI do?",
+     "Tests every change."
+    ],
+    [
+     "What is a rollback?",
+     "Restoring the previous version."
+    ],
+    [
+     "Why a health check?",
+     "To detect a broken release."
+    ]
+   ],
+   "run": false,
+   "id": "ap09",
+   "output": "",
+   "solution_output": ""
+  }
+ ]
+}

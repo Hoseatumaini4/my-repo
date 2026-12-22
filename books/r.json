@@ -1,0 +1,400 @@
+{
+ "id": "r",
+ "prefix": "r",
+ "title": "R",
+ "about": "R for analysis: vectors, data frames, tidyverse, statistics, models and reports.",
+ "chapters": [
+  {
+   "title": "Vectors and basic types",
+   "level": 1,
+   "text": "## Everything is a vector\nR has no single values: 5 is a vector of length one. c() combines values, and arithmetic applies to every element at once.\n\n## Types\n- **numeric**: decimals, the default for numbers.\n- **integer**: written with L, such as 3L.\n- **character**: text.\n- **logical**: TRUE or FALSE.\n\nA vector holds one type only. c(1, \"a\") turns both into text.\n\n## Indexing\nPositions start at **1**, not 0. x[2] is the second element, x[-1] drops the first, and x[x > 10] keeps elements that pass a test.\n\n## Missing values\nNA means unknown. mean(x) is NA if any value is missing; use na.rm = TRUE. Test with is.na(x), never x == NA.\n\n## Common mistakes\n- Expecting position 0 to exist.\n- Recycling: a shorter vector repeats silently when lengths divide evenly.\n\n## Interview angle\nExplain **vectorisation**: one expression works on the whole vector, which is shorter and faster than a loop.",
+   "lang": "r",
+   "code": "price <- c(8.5, 12, NA, 20)\nqty <- c(3, 1, 4, 2)\nrevenue <- price * qty\nprint(revenue)\nprint(sum(revenue, na.rm = TRUE))\nprint(revenue[revenue > 20 & !is.na(revenue)])",
+   "task": "For temps <- c(21, 25, NA, 30), print the mean ignoring NA, then the number of missing values.",
+   "solution": "temps <- c(21, 25, NA, 30)\nprint(mean(temps, na.rm = TRUE))\nprint(sum(is.na(temps)))",
+   "hint": "TRUE counts as 1 when summed.",
+   "quiz": [
+    [
+     "What is the first index in R?",
+     "1"
+    ],
+    [
+     "What does c(1, \"a\") produce?",
+     "A character vector."
+    ],
+    [
+     "How do you test for NA?",
+     "is.na(x)"
+    ]
+   ],
+   "run": true,
+   "id": "r01",
+   "output": "[1] 25.5 12.0   NA 40.0\n[1] 77.5\n[1] 25.5 40.0",
+   "solution_output": "[1] 25.33333\n[1] 1"
+  },
+  {
+   "title": "Data frames",
+   "level": 1,
+   "text": "## A table of vectors\nA **data frame** is a list of equal-length vectors, one per column. Columns can differ in type.\n\n## Look before you work\n- str(df) shows types.\n- head(df) shows the first rows.\n- summary(df) gives ranges and NA counts.\n- nrow(df) and ncol(df) give the size.\n\n## Selecting\ndf$col takes one column. df[rows, cols] takes both: df[df$qty > 2, c(\"city\", \"qty\")]. Leave a side empty to keep everything on it.\n\n## Adding columns\ndf$revenue <- df$qty * df$price\n\n## Common mistakes\n- Forgetting the comma in df[condition, ].\n- Picking one column with df[, \"x\"] returns a vector, not a data frame. Use drop = FALSE to keep the table.\n\n## Interview angle\nKnow the difference between a matrix (one type) and a data frame (one type per column).",
+   "lang": "r",
+   "code": "orders <- data.frame(\n  city = c(\"Nairobi\", \"Arusha\", \"Nairobi\", \"Mwanza\"),\n  qty = c(3, 1, 4, 2),\n  price = c(10, 25, 5, 8)\n)\norders$revenue <- orders$qty * orders$price\nprint(orders[orders$revenue >= 20, c(\"city\", \"revenue\")])\nprint(nrow(orders))",
+   "task": "From data.frame(item = c(\"a\",\"b\",\"c\"), stock = c(0, 5, 2)), print the items with stock above 0 as a vector.",
+   "solution": "df <- data.frame(item = c(\"a\",\"b\",\"c\"), stock = c(0, 5, 2))\nprint(df$item[df$stock > 0])",
+   "hint": "Index the item column with a condition on stock.",
+   "quiz": [
+    [
+     "What does str() show?",
+     "Column types and sample values."
+    ],
+    [
+     "What goes before the comma in df[ , ]?",
+     "The row selection."
+    ],
+    [
+     "Can columns have different types?",
+     "Yes."
+    ]
+   ],
+   "run": true,
+   "id": "r02",
+   "output": "     city revenue\n1 Nairobi      30\n2  Arusha      25\n3 Nairobi      20\n[1] 4",
+   "solution_output": "[1] \"b\" \"c\""
+  },
+  {
+   "title": "Functions and control flow",
+   "level": 1,
+   "text": "## Writing a function\nname <- function(x, y = 1) { ... } creates a function. The last evaluated expression is returned; return() is only needed to leave early.\n\n## Conditions\nif (x > 0) \"up\" else \"down\" works on **one** value. For a whole vector use ifelse(test, yes, no).\n\n## Loops and apply\n- for (i in seq_along(x)) visits each position safely, even when x is empty.\n- sapply(x, f) applies f and simplifies the result.\n- vapply(x, f, numeric(1)) also checks the result type.\n\n## Errors\nstop(\"message\") raises an error. tryCatch(expr, error = function(e) ...) handles it.\n\n## Common mistakes\n- Using 1:length(x), which gives 1 0 for an empty vector.\n- Passing a vector to if().\n\n## Interview angle\nFunctions remove copy-paste, which is where analysis errors hide.",
+   "lang": "r",
+   "code": "band <- function(x, cut = 100) {\n  if (x < 0) stop(\"negative amount\")\n  if (x >= cut) \"high\" else \"low\"\n}\namounts <- c(20, 150, 99)\nprint(sapply(amounts, band))\nprint(ifelse(amounts > 50, \"big\", \"small\"))\nprint(tryCatch(band(-1), error = function(e) conditionMessage(e)))",
+   "task": "Write safe_div(a, b) that returns NA when b is 0. Print safe_div(10, 4) and safe_div(1, 0).",
+   "solution": "safe_div <- function(a, b) if (b == 0) NA else a / b\nprint(safe_div(10, 4))\nprint(safe_div(1, 0))",
+   "hint": "A one-line if / else is enough.",
+   "quiz": [
+    [
+     "What does a function return without return()?",
+     "The last evaluated value."
+    ],
+    [
+     "if() or ifelse() for vectors?",
+     "ifelse()"
+    ],
+    [
+     "Why seq_along(x)?",
+     "It is safe when x is empty."
+    ]
+   ],
+   "run": true,
+   "id": "r03",
+   "output": "[1] \"low\"  \"high\" \"low\" \n[1] \"small\" \"big\"   \"big\"  \n[1] \"negative amount\"",
+   "solution_output": "[1] 2.5\n[1] NA"
+  },
+  {
+   "title": "Importing data and text",
+   "level": 1,
+   "text": "## Reading files\nread.csv(\"file.csv\") is built in. readr::read_csv is faster and reports column types. write.csv(df, \"out.csv\", row.names = FALSE) saves.\n\n## Check after loading\nCount rows, check types, and count NA per column with colSums(is.na(df)).\n\n## Cleaning text\n- trimws() removes outer spaces.\n- tolower() and toupper() fix case.\n- gsub(pattern, replacement, x) replaces using a regular expression.\n- as.numeric() converts text; values it cannot read become NA with a warning.\n\n## Common mistakes\n- Treating empty strings as missing without saying so. Use na.strings = c(\"\", \"NA\").\n- Converting \"1,200\" directly. Remove the comma first.\n\n## Interview angle\nDescribe how you validate a new file before analysing it.",
+   "lang": "r",
+   "code": "raw <- 'name,city,amount\n asha ,NAIROBI,\"1,200\"\nJuma,,300'\ndf <- read.csv(text = raw, na.strings = c(\"\", \"NA\"))\ndf$name <- tolower(trimws(df$name))\ndf$city <- tolower(df$city)\ndf$amount <- as.numeric(gsub(\",\", \"\", df$amount))\nprint(df)\nprint(colSums(is.na(df)))",
+   "task": "Convert x <- c(\" 5\", \"7 \", \"n/a\") to numbers and print their sum, ignoring the bad value.",
+   "solution": "x <- c(\" 5\", \"7 \", \"n/a\")\nn <- suppressWarnings(as.numeric(trimws(x)))\nprint(sum(n, na.rm = TRUE))",
+   "hint": "Unreadable text becomes NA.",
+   "quiz": [
+    [
+     "What does trimws do?",
+     "Removes leading and trailing spaces."
+    ],
+    [
+     "What does as.numeric(\"abc\") give?",
+     "NA with a warning."
+    ],
+    [
+     "How to count NA per column?",
+     "colSums(is.na(df))"
+    ]
+   ],
+   "run": true,
+   "id": "r04",
+   "output": "  name    city amount\n1 asha nairobi   1200\n2 juma    <NA>    300\n  name   city amount \n     0      1      0 ",
+   "solution_output": "[1] 12"
+  },
+  {
+   "title": "dplyr: filter, select and mutate",
+   "level": 1,
+   "text": "## Verbs\ndplyr gives each table operation a verb:\n- filter() keeps rows.\n- select() keeps columns.\n- mutate() adds or changes columns.\n- arrange() sorts; desc() reverses.\n\n## The pipe\n|> passes the result on the left into the function on the right, so code reads top to bottom.\n\n## Several conditions\nfilter(df, a > 1, b == \"x\") means both must hold. Use | for either, and %in% to match a list.\n\ncase_when() handles several branches inside mutate().\n\n## Common mistakes\n- Using = instead of == in filter().\n- Forgetting that filter() drops rows where the condition is NA.\n\n## Interview angle\nRelate each verb to SQL: filter is WHERE, select is SELECT, arrange is ORDER BY.",
+   "lang": "r",
+   "code": "suppressMessages(library(dplyr))\norders <- data.frame(id = 1:5, city = c(\"Nairobi\",\"Arusha\",\"Nairobi\",\"Mwanza\",\"Arusha\"),\n                     amount = c(120, 40, 75, 200, 15))\nresult <- orders |>\n  filter(city %in% c(\"Nairobi\", \"Arusha\"), amount > 20) |>\n  mutate(size = case_when(amount >= 100 ~ \"large\", TRUE ~ \"regular\")) |>\n  select(id, city, size, amount) |>\n  arrange(desc(amount))\nprint(result)",
+   "task": "Using data.frame(name = c(\"a\",\"b\",\"c\"), score = c(55, 90, 72)), keep scores of 60 or more, highest first, and print.",
+   "solution": "suppressMessages(library(dplyr))\ndf <- data.frame(name = c(\"a\",\"b\",\"c\"), score = c(55, 90, 72))\nprint(df |> filter(score >= 60) |> arrange(desc(score)))",
+   "hint": "filter then arrange(desc()).",
+   "quiz": [
+    [
+     "Which verb adds a column?",
+     "mutate()"
+    ],
+    [
+     "What does",
+     "> do? | Feeds the left result into the next function."
+    ],
+    [
+     "SQL equivalent of filter()?",
+     "WHERE"
+    ]
+   ],
+   "run": true,
+   "id": "r05",
+   "output": "  id    city    size amount\n1  1 Nairobi   large    120\n2  3 Nairobi regular     75\n3  2  Arusha regular     40",
+   "solution_output": "  name score\n1    b    90\n2    c    72"
+  },
+  {
+   "title": "dplyr: grouping and summarising",
+   "level": 2,
+   "text": "## Split, apply, combine\ngroup_by() defines groups. summarise() then returns one row per group.\n\n## Useful summaries\n- n() counts rows.\n- sum(), mean(), median().\n- n_distinct() counts unique values.\n\nAdd .groups = \"drop\" so later steps are not grouped by surprise.\n\n## Group without collapsing\nmutate() after group_by() keeps every row and adds a group value, such as each order's share of its city total. SQL does this with window functions.\n\n## Common mistakes\n- Forgetting na.rm = TRUE.\n- Averaging group averages when groups differ in size.\n\n## Interview angle\nState the grain of the result: one row per what?",
+   "lang": "r",
+   "code": "suppressMessages(library(dplyr))\norders <- data.frame(city = c(\"Nairobi\",\"Arusha\",\"Nairobi\",\"Arusha\",\"Nairobi\"),\n                     amount = c(120, 40, 75, 60, 5))\nprint(orders |> group_by(city) |>\n  summarise(n = n(), total = sum(amount), avg = mean(amount), .groups = \"drop\") |>\n  arrange(desc(total)) |> as.data.frame())\nprint(orders |> group_by(city) |> mutate(share = round(amount / sum(amount), 2)) |>\n  ungroup() |> as.data.frame())",
+   "task": "For data.frame(team = c(\"x\",\"y\",\"x\",\"y\"), pts = c(3, 1, 5, 2)), print total points per team.",
+   "solution": "suppressMessages(library(dplyr))\ndf <- data.frame(team = c(\"x\",\"y\",\"x\",\"y\"), pts = c(3, 1, 5, 2))\nprint(df |> group_by(team) |> summarise(total = sum(pts), .groups = \"drop\") |> as.data.frame())",
+   "hint": "group_by then summarise.",
+   "quiz": [
+    [
+     "What does n() return?",
+     "The number of rows in the group."
+    ],
+    [
+     "summarise or mutate to keep all rows?",
+     "mutate"
+    ],
+    [
+     "Why .groups = \"drop\"?",
+     "To return an ungrouped result."
+    ]
+   ],
+   "run": true,
+   "id": "r06",
+   "output": "     city n total      avg\n1 Nairobi 3   200 66.66667\n2  Arusha 2   100 50.00000\n     city amount share\n1 Nairobi    120  0.60\n2  Arusha     40  0.40\n3 Nairobi     75  0.38\n4  Arusha     60  0.60\n5 Nairobi      5  0.03",
+   "solution_output": "  team total\n1    x     8\n2    y     3"
+  },
+  {
+   "title": "Joins and reshaping",
+   "level": 2,
+   "text": "## Joins\n- inner_join() keeps matches only.\n- left_join() keeps every left row.\n- anti_join() keeps left rows with **no** match, ideal for finding orphans.\n\nName the key with by = \"id\".\n\n## Wide and long\ntidyr::pivot_longer() turns columns into rows. pivot_wider() does the reverse. Long data, with one observation per row, suits grouping and plotting.\n\n## Common mistakes\n- Joining to a table with duplicate keys, which multiplies rows. Check counts before and after.\n- Leaving by out and joining on an unintended column.\n\n## Interview angle\nExplain why a total can grow after a join.",
+   "lang": "r",
+   "code": "suppressMessages({library(dplyr); library(tidyr)})\ncustomers <- data.frame(id = 1:3, name = c(\"Asha\",\"Juma\",\"Neema\"))\norders <- data.frame(id = c(1, 1, 4), amount = c(10, 20, 30))\nprint(left_join(customers, orders, by = \"id\"))\nprint(anti_join(orders, customers, by = \"id\"))\nwide <- data.frame(city = c(\"A\",\"B\"), jan = c(5, 7), feb = c(6, 9))\nprint(as.data.frame(pivot_longer(wide, c(jan, feb), names_to = \"month\", values_to = \"sales\")))",
+   "task": "Find students with no score: students data.frame(id = 1:3), scores data.frame(id = c(1,3), s = c(70,80)).",
+   "solution": "suppressMessages(library(dplyr))\nstudents <- data.frame(id = 1:3)\nscores <- data.frame(id = c(1,3), s = c(70,80))\nprint(anti_join(students, scores, by = \"id\"))",
+   "hint": "anti_join keeps the unmatched rows.",
+   "quiz": [
+    [
+     "Which join finds unmatched rows?",
+     "anti_join"
+    ],
+    [
+     "What makes rows multiply?",
+     "Duplicate keys on the other side."
+    ],
+    [
+     "What does pivot_longer do?",
+     "Turns columns into rows."
+    ]
+   ],
+   "run": true,
+   "id": "r07",
+   "output": "  id  name amount\n1  1  Asha     10\n2  1  Asha     20\n3  2  Juma     NA\n4  3 Neema     NA\n  id amount\n1  4     30\n  city month sales\n1    A   jan     5\n2    A   feb     6\n3    B   jan     7\n4    B   feb     9",
+   "solution_output": "  id\n1  2"
+  },
+  {
+   "title": "Plotting with ggplot2",
+   "level": 2,
+   "text": "## The grammar\nA plot is data, **aesthetics** (which columns map to x, y, colour) and **geoms** (the marks).\n\n- geom_col() draws bars from values.\n- geom_line() shows change over time.\n- geom_point() shows relationships.\n- geom_histogram() and geom_boxplot() show distributions.\n\nAdd labels with labs() and small multiples with facet_wrap(). Save with ggsave(\"plot.png\", p).\n\n## Choosing well\nPick the chart from the question: compare categories with bars, trends with lines, two numbers with points.\n\n## Common mistakes\n- Bar axes that do not start at zero.\n- Putting a constant colour inside aes().\n\n## Interview angle\nSay what decision the chart supports and give it a title that states the finding.",
+   "lang": "r",
+   "code": "library(ggplot2)\nsales <- data.frame(month = 1:4, total = c(10, 14, 13, 19))\np <- ggplot(sales, aes(x = month, y = total)) +\n  geom_line() +\n  geom_point() +\n  labs(title = \"Sales rose over four months\", x = \"Month\", y = \"Total\")\nprint(class(p)[length(class(p))])\nprint(p$labels$title)\nggsave(\"sales.png\", p, width = 5, height = 3)\nprint(file.exists(\"sales.png\"))",
+   "task": "Make a bar chart of data.frame(city = c(\"A\",\"B\"), n = c(3, 8)) titled \"Orders by city\" and print the title.",
+   "solution": "library(ggplot2)\ndf <- data.frame(city = c(\"A\",\"B\"), n = c(3, 8))\np <- ggplot(df, aes(city, n)) + geom_col() + labs(title = \"Orders by city\")\nprint(p$labels$title)",
+   "hint": "geom_col uses the values you give.",
+   "quiz": [
+    [
+     "What goes inside aes()?",
+     "Mappings from columns to visual properties."
+    ],
+    [
+     "Which geom for a trend?",
+     "geom_line"
+    ],
+    [
+     "How to save a plot?",
+     "ggsave"
+    ]
+   ],
+   "run": true,
+   "id": "r08",
+   "output": "[1] \"ggplot\"\n[1] \"Sales rose over four months\"\n[1] TRUE",
+   "solution_output": "[1] \"Orders by city\""
+  },
+  {
+   "title": "Descriptive statistics",
+   "level": 2,
+   "text": "## Centre and spread\n- mean() is pulled by extreme values; median() resists them.\n- sd() is the typical distance from the mean.\n- IQR() is the width of the middle half.\n- quantile(x, 0.9) gives a percentile.\n\n## Outliers\nA common flag is any value more than 1.5 IQR beyond the quartiles. A flag means investigate, not delete.\n\n## Relationships\ncor(x, y) ranges from -1 to 1 and measures **linear** association only. table(a, b) counts combinations; prop.table() turns counts into shares.\n\n## Common mistakes\n- Reading correlation as cause.\n- Reporting a mean for very skewed data without the median.\n\n## Interview angle\nExplain when median beats mean, using income as the example.",
+   "lang": "r",
+   "code": "x <- c(12, 14, 15, 15, 16, 18, 95)\nprint(mean(x))\nprint(median(x))\nq <- quantile(x, c(0.25, 0.75))\nlimit <- q[2] + 1.5 * IQR(x)\nprint(x[x > limit])\nprint(round(cor(1:7, x), 3))",
+   "task": "For y <- c(2, 4, 4, 6, 9), print the mean, median and standard deviation rounded to 2 places.",
+   "solution": "y <- c(2, 4, 4, 6, 9)\nprint(round(c(mean(y), median(y), sd(y)), 2))",
+   "hint": "Combine the three with c() before rounding.",
+   "quiz": [
+    [
+     "Which resists outliers?",
+     "The median."
+    ],
+    [
+     "Range of correlation?",
+     "-1 to 1"
+    ],
+    [
+     "Should outliers be deleted at once?",
+     "No, investigate first."
+    ]
+   ],
+   "run": true,
+   "id": "r09",
+   "output": "[1] 26.42857\n[1] 15\n[1] 95\n[1] 0.657",
+   "solution_output": "[1] 5.00 4.00 2.65"
+  },
+  {
+   "title": "Probability and simulation",
+   "level": 2,
+   "text": "## Distributions\nR names follow a pattern: r draws random values, d gives density, p cumulative probability, q quantiles. So rnorm, dnorm, pnorm, qnorm; also rbinom and rpois.\n\n## Reproducibility\nset.seed() fixes the random sequence, so results repeat.\n\n## Simulation\nreplicate(n, expr) repeats an experiment. Simulation answers probability questions without formulas, and the **law of large numbers** says the estimate settles as n grows.\n\n## Central limit theorem\nMeans of large samples are roughly normal even when the raw data is not. This is why many tests work.\n\n## Common mistakes\n- Forgetting the seed in shared analysis.\n- Judging from very few repetitions.\n\n## Interview angle\nBe able to state the central limit theorem plainly.",
+   "lang": "r",
+   "code": "set.seed(42)\nrolls <- replicate(10000, sum(sample(1:6, 2, replace = TRUE)))\nprint(round(mean(rolls == 7), 2))\nprint(round(pnorm(1.96), 3))\nprint(dbinom(2, size = 4, prob = 0.5))",
+   "task": "Print the probability that a standard normal value is below 0, and that 3 fair coin tosses are all heads.",
+   "solution": "print(pnorm(0))\nprint(dbinom(3, 3, 0.5))",
+   "hint": "pnorm and dbinom.",
+   "quiz": [
+    [
+     "What does set.seed do?",
+     "Makes random results repeatable."
+    ],
+    [
+     "What does pnorm return?",
+     "Cumulative probability."
+    ],
+    [
+     "What does the central limit theorem describe?",
+     "Sample means becoming roughly normal."
+    ]
+   ],
+   "run": true,
+   "id": "r10",
+   "output": "[1] 0.16\n[1] 0.975\n[1] 0.375",
+   "solution_output": "[1] 0.5\n[1] 0.125"
+  },
+  {
+   "title": "Hypothesis tests and A/B testing",
+   "level": 3,
+   "text": "## The logic\nThe **null hypothesis** says there is no difference. The **p-value** is the chance of seeing data at least this extreme if the null were true. It is not the chance that the null is true.\n\n## Common tests\n- t.test() compares two means.\n- prop.test() compares proportions, such as conversion rates.\n- chisq.test() tests association between categories.\n\n## Report the size\nA confidence interval shows how large the effect may be. A tiny difference can be significant with huge samples and still not matter.\n\n## Common mistakes\n- Stopping a test as soon as p drops below 0.05.\n- Testing many things and reporting only the winner.\n\n## Interview angle\nDescribe an A/B test: metric, sample size, randomisation, duration, decision.",
+   "lang": "r",
+   "code": "conversions <- c(120, 160)\nvisitors <- c(2000, 2000)\nres <- prop.test(conversions, visitors)\nprint(round(unname(res$estimate), 3))\nprint(round(res$p.value, 4))\nprint(res$p.value < 0.05)",
+   "task": "Compare a <- c(5,6,7,6,5) and b <- c(8,9,7,9,8) with a t-test and print whether p is below 0.05.",
+   "solution": "a <- c(5,6,7,6,5)\nb <- c(8,9,7,9,8)\nprint(t.test(a, b)$p.value < 0.05)",
+   "hint": "t.test returns an object with p.value.",
+   "quiz": [
+    [
+     "What is a p-value?",
+     "Chance of data this extreme if there is no difference."
+    ],
+    [
+     "Test for two proportions?",
+     "prop.test"
+    ],
+    [
+     "Does significant mean important?",
+     "No, check the effect size."
+    ]
+   ],
+   "run": true,
+   "id": "r11",
+   "output": "[1] 0.06 0.08\n[1] 0.0157\n[1] TRUE",
+   "solution_output": "[1] TRUE"
+  },
+  {
+   "title": "Linear and logistic regression",
+   "level": 3,
+   "text": "## Formulas\nlm(y ~ x1 + x2, data = df) fits a linear model. glm(y ~ x, family = binomial) fits logistic regression for yes/no outcomes.\n\n## Reading results\n- coef() gives the effects, holding other variables fixed.\n- summary() adds standard errors and R squared.\n- predict(model, newdata) scores new rows. For logistic use type = \"response\" to get probabilities.\n\n## Checks\nPlot residuals. A pattern means the model misses something.\n\n## Common mistakes\n- Predicting far outside the data range.\n- Reading logistic coefficients as probability changes. They are changes in log-odds.\n\n## Interview angle\nInterpret one coefficient in a full sentence with units.",
+   "lang": "r",
+   "code": "ads <- data.frame(spend = 1:8, sales = c(12, 15, 15, 20, 22, 23, 27, 30))\nm <- lm(sales ~ spend, data = ads)\nprint(round(coef(m), 3))\nprint(round(summary(m)$r.squared, 3))\nprint(round(predict(m, data.frame(spend = 10)), 2))\npass <- data.frame(hours = 1:8, ok = c(0,0,0,1,0,1,1,1))\ng <- glm(ok ~ hours, data = pass, family = binomial)\nprint(round(predict(g, data.frame(hours = 7), type = \"response\"), 2))",
+   "task": "Fit y ~ x for x <- 1:5 and y <- c(3,5,7,9,11) and print the coefficients.",
+   "solution": "x <- 1:5\ny <- c(3,5,7,9,11)\nprint(round(coef(lm(y ~ x)), 2))",
+   "hint": "lm then coef.",
+   "quiz": [
+    [
+     "What does family = binomial fit?",
+     "Logistic regression."
+    ],
+    [
+     "What is R squared?",
+     "Share of variation explained."
+    ],
+    [
+     "How do you get probabilities?",
+     "type = \"response\""
+    ]
+   ],
+   "run": true,
+   "id": "r12",
+   "output": "(Intercept)       spend \n      9.143       2.524 \n[1] 0.976\n    1 \n34.38 \n   1 \n0.96 ",
+   "solution_output": "(Intercept)           x \n          1           2 "
+  },
+  {
+   "title": "Dates and time series",
+   "level": 2,
+   "text": "## Dates\nas.Date(\"2026-03-01\") reads ISO text. Other layouts need format =, such as \"%d/%m/%Y\". Subtracting dates gives days.\n\n## Summarising by period\nformat(date, \"%Y-%m\") gives a month label to group by.\n\n## Series\n- cumsum() gives running totals.\n- diff() gives change from the previous value.\n- stats::filter() with equal weights gives a moving average.\n\nts() creates a time series object with a frequency, and decompose() splits trend and season.\n\n## Common mistakes\n- Sorting dates stored as text in day/month/year order.\n- Splitting time series randomly for testing. Test on the latest period.\n\n## Interview angle\nExplain how you would validate a forecast.",
+   "lang": "r",
+   "code": "d <- as.Date(c(\"05/01/2026\",\"20/01/2026\",\"03/02/2026\",\"18/02/2026\"), format = \"%d/%m/%Y\")\nsales <- c(10, 30, 20, 40)\nprint(d[4] - d[1])\nprint(tapply(sales, format(d, \"%Y-%m\"), sum))\nprint(cumsum(sales))\nprint(diff(sales))\nprint(as.numeric(stats::filter(sales, rep(1/2, 2), sides = 1)))",
+   "task": "Print the number of days between 2026-01-01 and 2026-03-01.",
+   "solution": "print(as.numeric(as.Date(\"2026-03-01\") - as.Date(\"2026-01-01\")))",
+   "hint": "Subtract two Date values.",
+   "quiz": [
+    [
+     "Format code for a four-digit year?",
+     "%Y"
+    ],
+    [
+     "What does diff() return?",
+     "Changes between neighbours."
+    ],
+    [
+     "How to test a forecast?",
+     "On the most recent period."
+    ]
+   ],
+   "run": true,
+   "id": "r13",
+   "output": "Time difference of 44 days\n2026-01 2026-02 \n     40      60 \n[1]  10  40  60 100\n[1]  20 -10  20\n[1] NA 20 25 30",
+   "solution_output": "[1] 59"
+  },
+  {
+   "title": "Reports and Shiny apps",
+   "level": 3,
+   "text": "## Reproducible reports\n**Quarto** and R Markdown mix text, code and output. Rendering reruns the analysis, so the report matches the data.\n\n## Shiny\nA Shiny app has two parts:\n- **ui**: inputs and outputs on the page.\n- **server**: code that computes outputs from inputs.\n\nshinyApp(ui, server) starts it. Outputs rerun automatically when an input they use changes; this is **reactivity**.\n\n## Good practice\n- Put heavy work in reactive() so it is computed once.\n- Use req() to wait for an input.\n- Lock package versions with renv.\n\n## Common mistakes\n- Loading data inside every render function.\n- Hard-coding passwords. Use environment variables.\n\n## Interview angle\nExplain reactivity, and how you would deploy the app (shinyapps.io, Posit Connect or a container).",
+   "lang": "r",
+   "code": "library(shiny)\n\nui <- fluidPage(\n  sliderInput(\"n\", \"Sample size\", 10, 500, 100),\n  plotOutput(\"hist\")\n)\n\nserver <- function(input, output) {\n  data <- reactive(rnorm(input$n))\n  output$hist <- renderPlot(hist(data()))\n}\n\nshinyApp(ui, server)",
+   "task": "Change the app so it also shows the sample mean in a textOutput called \"avg\".",
+   "solution": "library(shiny)\n\nui <- fluidPage(\n  sliderInput(\"n\", \"Sample size\", 10, 500, 100),\n  plotOutput(\"hist\"),\n  textOutput(\"avg\")\n)\n\nserver <- function(input, output) {\n  data <- reactive(rnorm(input$n))\n  output$hist <- renderPlot(hist(data()))\n  output$avg <- renderText(paste(\"Mean:\", round(mean(data()), 2)))\n}\n\nshinyApp(ui, server)",
+   "hint": "Add an output in ui and a renderText in server.",
+   "quiz": [
+    [
+     "Two parts of a Shiny app?",
+     "ui and server"
+    ],
+    [
+     "What is reactivity?",
+     "Outputs rerun when their inputs change."
+    ],
+    [
+     "Why renv?",
+     "To reproduce package versions."
+    ]
+   ],
+   "run": false,
+   "id": "r14",
+   "output": "",
+   "solution_output": ""
+  }
+ ]
+}

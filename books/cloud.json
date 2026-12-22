@@ -1,0 +1,288 @@
+{
+ "id": "cloud",
+ "prefix": "cl",
+ "title": "Cloud",
+ "about": "Storage, warehouses, pipelines, containers, security and cost, with AWS, Azure and Google side by side.",
+ "chapters": [
+  {
+   "title": "Cloud basics",
+   "level": 1,
+   "text": "## What the cloud gives\nRented computing that you can grow or shrink on demand.\n\n## Service levels\n- **IaaS**: virtual machines you manage.\n- **PaaS**: you bring code, the provider runs the platform.\n- **SaaS**: finished software.\n- **Serverless**: no servers to manage, pay per use.\n\n## Matching services\n- Object storage: S3, Azure Blob/ADLS, Cloud Storage.\n- Warehouse: Redshift, Synapse/Fabric, BigQuery.\n- Functions: Lambda, Azure Functions, Cloud Run functions.\n\n## Regions and zones\nA region is a place; zones are separate sites inside it. Spread across zones to survive failures.\n\n## Common mistakes\n- Leaving resources running.\n- Choosing a region without checking data rules.\n\n## Interview angle\nLearn one provider well and map the others to it.",
+   "lang": "text",
+   "code": "aws --version\naws sts get-caller-identity\naws configure list\n\ngcloud config list\ngcloud projects list\n\naz account show\naz group list --output table",
+   "task": "Write the command that shows which AWS identity you are using.",
+   "solution": "aws sts get-caller-identity",
+   "hint": "It belongs to the sts service.",
+   "quiz": [
+    [
+     "AWS object storage?",
+     "S3"
+    ],
+    [
+     "Google's warehouse?",
+     "BigQuery"
+    ],
+    [
+     "What is serverless?",
+     "Running code without managing servers."
+    ]
+   ],
+   "run": false,
+   "id": "cl01",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Object storage and data lakes",
+   "level": 1,
+   "text": "## Buckets and objects\nObject storage keeps files under **keys** in buckets. Folders are only name prefixes. It is cheap and very durable.\n\n## Lake layers\n- **Raw**: exactly as received.\n- **Cleaned**: typed and validated.\n- **Curated**: shaped for reporting.\n\n## Layout\nUse Parquet and partition paths such as sales/year=2026/month=03/.\n\n## Table formats\nDelta Lake, Iceberg and Hudi add transactions and versioning on top of files, making a **lakehouse**.\n\n## Common mistakes\n- Public buckets.\n- No lifecycle rule, so old data is stored at full price.\n\n## Interview angle\nExplain lake versus warehouse.",
+   "lang": "text",
+   "code": "aws s3 mb s3://my-lab-bucket-2026\naws s3 cp sales.csv s3://my-lab-bucket-2026/raw/sales/\naws s3 ls s3://my-lab-bucket-2026/raw/ --recursive\naws s3 sync ./clean s3://my-lab-bucket-2026/cleaned/\n\ngcloud storage cp sales.csv gs://my-lab-bucket-2026/raw/",
+   "task": "Write a command that uploads report.parquet to the curated folder of my-lab-bucket-2026 on S3.",
+   "solution": "aws s3 cp report.parquet s3://my-lab-bucket-2026/curated/",
+   "hint": "aws s3 cp source destination.",
+   "quiz": [
+    [
+     "Are folders real in object storage?",
+     "No, they are prefixes."
+    ],
+    [
+     "Three lake layers?",
+     "Raw, cleaned, curated."
+    ],
+    [
+     "What do table formats add?",
+     "Transactions and versions."
+    ]
+   ],
+   "run": false,
+   "id": "cl02",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Cloud data warehouses",
+   "level": 2,
+   "text": "## How they differ\nWarehouses store data in columns and separate storage from compute, so each scales alone.\n\n## Cost and speed\nSome charge by data scanned, others by running time. Either way:\n- Select only the columns you need.\n- Filter on the **partition** column.\n- **Cluster** on columns you often filter or join.\n- Set a limit on bytes billed.\n\n## Common mistakes\n- SELECT * on large tables.\n- Believing LIMIT lowers the scan cost. In BigQuery it usually does not.\n\n## Interview angle\nExplain partitioning versus clustering.",
+   "lang": "text",
+   "code": "CREATE TABLE shop.orders (\n  order_id INT64,\n  city STRING,\n  amount NUMERIC,\n  ordered_at TIMESTAMP\n)\nPARTITION BY DATE(ordered_at)\nCLUSTER BY city;\n\nSELECT city, SUM(amount) AS total\nFROM shop.orders\nWHERE DATE(ordered_at) >= '2026-01-01'\nGROUP BY city;",
+   "task": "Write a BigQuery query for total amount on 2026-03-01 only, using the partition column.",
+   "solution": "SELECT SUM(amount) AS total\nFROM shop.orders\nWHERE DATE(ordered_at) = '2026-03-01';",
+   "hint": "Filter on DATE(ordered_at).",
+   "quiz": [
+    [
+     "What lowers scan cost?",
+     "Fewer columns and partition filters."
+    ],
+    [
+     "Does LIMIT reduce bytes scanned?",
+     "Usually not."
+    ],
+    [
+     "What is separated in modern warehouses?",
+     "Storage and compute."
+    ]
+   ],
+   "run": false,
+   "id": "cl03",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "ETL and ELT pipelines",
+   "level": 2,
+   "text": "## Two orders\n**ETL** transforms before loading. **ELT** loads raw data first, then transforms inside the warehouse, often with dbt.\n\n## Reliable steps\n- **Idempotent**: running twice gives the same result.\n- **Incremental**: process only what is new.\n- **Validated**: stop when data is wrong.\n- **Observable**: log counts and time.\n\n## Upsert\nInsert new keys and update existing ones, so reruns do not duplicate.\n\n## Common mistakes\n- Appending blindly on retry.\n- Silently dropping bad rows.\n\n## Interview angle\nDefine idempotency and show how you get it.",
+   "lang": "python",
+   "code": "warehouse = {}\n\ndef load(batch):\n    bad = [r for r in batch if r[\"amount\"] < 0]\n    for r in batch:\n        if r[\"amount\"] >= 0:\n            warehouse[r[\"id\"]] = r[\"amount\"]      # upsert by key\n    print(\"loaded\", len(batch) - len(bad), \"rejected\", len(bad))\n\nbatch = [{\"id\": 1, \"amount\": 10}, {\"id\": 2, \"amount\": -5}, {\"id\": 3, \"amount\": 7}]\nload(batch)\nload(batch)                                        # safe to run again\nprint(warehouse, sum(warehouse.values()))",
+   "task": "Upsert [(1,\"old\"),(2,\"b\"),(1,\"new\")] into a dict and print it.",
+   "solution": "t = {}\nfor k, v in [(1,\"old\"),(2,\"b\"),(1,\"new\")]:\n    t[k] = v\nprint(t)",
+   "hint": "Assigning to a key replaces its value.",
+   "quiz": [
+    [
+     "What is idempotency?",
+     "Rerunning gives the same result."
+    ],
+    [
+     "ELT transforms where?",
+     "Inside the warehouse."
+    ],
+    [
+     "Why upsert?",
+     "To avoid duplicates."
+    ]
+   ],
+   "run": true,
+   "id": "cl04",
+   "output": "loaded 2 rejected 1\nloaded 2 rejected 1\n{1: 10, 3: 7} 17",
+   "solution_output": "{1: 'new', 2: 'b'}"
+  },
+  {
+   "title": "Orchestration with Airflow",
+   "level": 2,
+   "text": "## DAGs\nA workflow is a **directed acyclic graph** of tasks: arrows give order, with no loops.\n\n## Features\n- Schedules and backfills.\n- Retries and alerts.\n- Logs per task.\n\n## Good practice\nKeep tasks small and idempotent. Pass file paths or table names between tasks, not large data. Use the run's logical date, not the current time, so backfills work.\n\n## Common mistakes\n- Heavy work at the top of the DAG file, which runs on every parse.\n- Leaving catchup unset without knowing its effect.\n\n## Interview angle\nExplain how you would rerun last week's failed loads.",
+   "lang": "python",
+   "code": "from datetime import datetime\nfrom airflow.sdk import dag, task\n\n@dag(schedule=\"@daily\", start_date=datetime(2026, 1, 1), catchup=False)\ndef sales_pipeline():\n    @task(retries=2)\n    def extract():\n        return \"s3://lab/raw/sales.csv\"\n\n    @task\n    def transform(path):\n        return path.replace(\"raw\", \"clean\")\n\n    @task\n    def load(path):\n        print(\"loading\", path)\n\n    load(transform(extract()))\n\nsales_pipeline()",
+   "task": "Write a DAG \"hello\" that runs daily with one task that prints \"hi\".",
+   "solution": "from datetime import datetime\nfrom airflow.sdk import dag, task\n\n@dag(schedule=\"@daily\", start_date=datetime(2026, 1, 1), catchup=False)\ndef hello():\n    @task\n    def say():\n        print(\"hi\")\n\n    say()\n\nhello()",
+   "hint": "Decorate the function with @dag and the step with @task.",
+   "quiz": [
+    [
+     "What does acyclic mean?",
+     "No loops."
+    ],
+    [
+     "What is a backfill?",
+     "Running past periods."
+    ],
+    [
+     "What should tasks pass between them?",
+     "References, not large data."
+    ]
+   ],
+   "run": false,
+   "id": "cl05",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Containers with Docker",
+   "level": 2,
+   "text": "## Why containers\nA container packages code with its dependencies, so it runs the same everywhere.\n\n## Terms\n- **Dockerfile**: the recipe.\n- **Image**: the built package.\n- **Container**: a running image.\n- **Registry**: where images are stored.\n\n## Good practice\nStart from a small base, copy requirements and install before the code so builds cache, do not run as root, and keep secrets out of images.\n\n## Common mistakes\n- Baking passwords into the image.\n- Unpinned versions.\n\n## Interview angle\nExplain image versus container.",
+   "lang": "text",
+   "code": "FROM python:3.13-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install --no-cache-dir -r requirements.txt\nCOPY . .\nRUN useradd --create-home appuser\nUSER appuser\nEXPOSE 8000\nCMD [\"uvicorn\", \"main:app\", \"--host\", \"0.0.0.0\", \"--port\", \"8000\"]",
+   "task": "Write the two commands that build an image called lab and run it on port 8000.",
+   "solution": "docker build -t lab .\ndocker run -p 8000:8000 lab",
+   "hint": "build with -t, run with -p.",
+   "quiz": [
+    [
+     "What is an image?",
+     "A built package of code and dependencies."
+    ],
+    [
+     "Why copy requirements first?",
+     "To reuse the cached install layer."
+    ],
+    [
+     "Where should secrets go?",
+     "In environment or a secret manager."
+    ]
+   ],
+   "run": false,
+   "id": "cl06",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Serverless functions",
+   "level": 2,
+   "text": "## The model\nYou write a handler; the provider runs it when an event arrives, such as a new file or an HTTP request.\n\n## Limits\nFunctions have time and memory limits, keep no lasting local state, and may have a **cold start** delay.\n\n## Good fit\nSmall event-driven jobs. Long or heavy processing belongs in containers or Spark.\n\n## Retries\nEvents can be delivered more than once, so handlers must be idempotent.\n\n## Common mistakes\n- A function that writes to the bucket that triggers it, looping for ever.\n- Creating clients inside the handler every time.\n\n## Interview angle\nSay when you would not use serverless.",
+   "lang": "python",
+   "code": "import json\n\ndef handler(event, context=None):\n    key = event[\"Records\"][0][\"s3\"][\"object\"][\"key\"]\n    if not key.startswith(\"raw/\"):\n        return {\"statusCode\": 200, \"body\": \"ignored\"}\n    target = key.replace(\"raw/\", \"clean/\", 1)\n    return {\"statusCode\": 200, \"body\": json.dumps({\"write_to\": target})}\n\nevent = {\"Records\": [{\"s3\": {\"object\": {\"key\": \"raw/sales.csv\"}}}]}\nprint(handler(event))",
+   "task": "Write handler(event) returning the sum of event[\"values\"] and test it with [1,2,3].",
+   "solution": "def handler(event, context=None):\n    return {\"total\": sum(event[\"values\"])}\nprint(handler({\"values\": [1,2,3]}))",
+   "hint": "The event is a dict.",
+   "quiz": [
+    [
+     "What is a cold start?",
+     "Delay when a new instance starts."
+    ],
+    [
+     "Why idempotent handlers?",
+     "Events may repeat."
+    ],
+    [
+     "Good fit for serverless?",
+     "Short event-driven work."
+    ]
+   ],
+   "run": true,
+   "id": "cl07",
+   "output": "{'statusCode': 200, 'body': '{\"write_to\": \"clean/sales.csv\"}'}",
+   "solution_output": "{'total': 6}"
+  },
+  {
+   "title": "Identity and security",
+   "level": 2,
+   "text": "## Shared responsibility\nThe provider secures the infrastructure; you secure your data, identities and settings.\n\n## IAM\nGive **users** and **roles** only the permissions they need: least privilege. Prefer roles with temporary credentials to long-lived keys.\n\n## Protecting data\nEncrypt at rest and in transit, block public access, keep secrets in a secret manager, and turn on audit logs.\n\n## Privacy\nMask or remove personal data you do not need, and follow the law that applies, such as Kenya's Data Protection Act or GDPR.\n\n## Common mistakes\n- Keys committed to Git.\n- Wildcard permissions.\n\n## Interview angle\nDescribe what you would do if a key leaked: revoke it first, then check the logs.",
+   "lang": "text",
+   "code": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\"s3:GetObject\"],\n      \"Resource\": \"arn:aws:s3:::my-lab-bucket-2026/curated/*\"\n    }\n  ]\n}",
+   "task": "Change the policy so it allows uploading to the raw folder only.",
+   "solution": "{\n  \"Version\": \"2012-10-17\",\n  \"Statement\": [\n    {\n      \"Effect\": \"Allow\",\n      \"Action\": [\"s3:PutObject\"],\n      \"Resource\": \"arn:aws:s3:::my-lab-bucket-2026/raw/*\"\n    }\n  ]\n}",
+   "hint": "The action for uploading is PutObject.",
+   "quiz": [
+    [
+     "What is least privilege?",
+     "Only the permissions needed."
+    ],
+    [
+     "Prefer keys or roles?",
+     "Roles"
+    ],
+    [
+     "First step after a leak?",
+     "Revoke the key."
+    ]
+   ],
+   "run": false,
+   "id": "cl08",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Cost management",
+   "level": 2,
+   "text": "## What you pay for\nCompute time, storage, data transfer out and requests.\n\n## Controls\n- Set **budgets and alerts** before you start.\n- Shut down idle clusters.\n- Use lifecycle rules for old data.\n- Use spot machines for work that can restart.\n- Tag resources so you know who owns them.\n\n## Estimate first\nMultiply size by price and frequency before building.\n\n## Common mistakes\n- A test cluster left running over a weekend.\n- Querying whole tables repeatedly from a dashboard.\n\n## Interview angle\nGive one change that cut cost and by how much.",
+   "lang": "python",
+   "code": "price_per_tb = 6.25            # example figure; check current pricing\nscan_gb, runs_per_day = 200, 24\nmonthly = scan_gb / 1024 * price_per_tb * runs_per_day * 30\nprint(round(monthly, 2))\nprint(round(monthly * 0.1, 2), \"with partition filter scanning 10%\")",
+   "task": "A 4-node cluster costs 0.5 per node per hour. Print the cost of 10 hours.",
+   "solution": "print(4 * 0.5 * 10)",
+   "hint": "Multiply nodes, price and hours.",
+   "quiz": [
+    [
+     "What should you set first?",
+     "A budget with alerts."
+    ],
+    [
+     "When are spot machines suitable?",
+     "Work that can restart."
+    ],
+    [
+     "Why tag resources?",
+     "To track ownership and cost."
+    ]
+   ],
+   "run": true,
+   "id": "cl09",
+   "output": "878.91\n87.89 with partition filter scanning 10%",
+   "solution_output": "20.0"
+  },
+  {
+   "title": "Machine learning in the cloud",
+   "level": 3,
+   "text": "## Managed platforms\nSageMaker, Azure Machine Learning and Vertex AI cover training, tracking, registry and serving.\n\n## Serving\n- **Batch**: score many rows on a schedule. Cheaper and simpler.\n- **Real time**: an endpoint answers each request.\n\n## Lifecycle\nVersion data, code and model. Monitor **drift**: the inputs or the relationship change over time.\n\n## Common mistakes\n- A real-time endpoint for a nightly need.\n- Different preprocessing in training and serving.\n\n## Interview angle\nExplain how you would know a deployed model has gone stale.",
+   "lang": "python",
+   "code": "train_avg = 50.0\nrecent = [61, 58, 65, 60]\nnow = sum(recent) / len(recent)\nchange = abs(now - train_avg) / train_avg\nprint(now, round(change, 2))\nprint(\"investigate drift\" if change > 0.15 else \"stable\")",
+   "task": "Print \"batch\" if predictions are needed once a day, using a variable need_hours = 24.",
+   "solution": "need_hours = 24\nprint(\"batch\" if need_hours >= 1 else \"realtime\")",
+   "hint": "A conditional expression.",
+   "quiz": [
+    [
+     "Batch or real time for a monthly report?",
+     "Batch"
+    ],
+    [
+     "What is drift?",
+     "Data or relationships changing over time."
+    ],
+    [
+     "What should be versioned?",
+     "Data, code and model."
+    ]
+   ],
+   "run": true,
+   "id": "cl10",
+   "output": "61.0 0.22\ninvestigate drift",
+   "solution_output": "batch"
+  }
+ ]
+}

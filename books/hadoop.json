@@ -1,0 +1,232 @@
+{
+ "id": "hadoop",
+ "prefix": "hd",
+ "title": "Hadoop",
+ "about": "HDFS, MapReduce, YARN and Hive: how big data is stored and processed.",
+ "chapters": [
+  {
+   "title": "The Hadoop ecosystem",
+   "level": 1,
+   "text": "## The idea\nInstead of one very large machine, Hadoop uses many ordinary ones and expects some to fail.\n\n## Core parts\n- **HDFS** stores files across machines.\n- **YARN** shares out CPU and memory.\n- **MapReduce** is the original processing model.\n\n## Around the core\nHive gives SQL, HBase gives key-value access, Sqoop and Flume moved data in (both now retired), and Spark often replaces MapReduce while still using HDFS and YARN.\n\n## Data locality\nWork is sent to the machine that holds the data, because moving code is cheaper than moving data.\n\n## Common mistakes\n- Using Hadoop for small data.\n- Thinking Spark and Hadoop are opposites. They often run together.\n\n## Interview angle\nName the three core parts and what each does.",
+   "lang": "python",
+   "code": "file_gb = 10\nblock_mb = 128\nreplication = 3\nblocks = -(-file_gb * 1024 // block_mb)     # round up\nprint(\"blocks:\", blocks)\nprint(\"stored copies:\", blocks * replication)\nprint(\"raw storage GB:\", file_gb * replication)",
+   "task": "How many 128 MB blocks does a 1000 MB file need?",
+   "solution": "print(-(-1000 // 128))",
+   "hint": "Divide and round up.",
+   "quiz": [
+    [
+     "What stores files in Hadoop?",
+     "HDFS"
+    ],
+    [
+     "What manages resources?",
+     "YARN"
+    ],
+    [
+     "What is data locality?",
+     "Running work where the data is."
+    ]
+   ],
+   "run": true,
+   "id": "hd01",
+   "output": "blocks: 80\nstored copies: 240\nraw storage GB: 30",
+   "solution_output": "8"
+  },
+  {
+   "title": "HDFS architecture",
+   "level": 1,
+   "text": "## Roles\n- The **NameNode** keeps the directory tree and knows where each block is. It holds no file data.\n- **DataNodes** store the blocks and send heartbeats.\n\n## Blocks and replicas\nFiles are cut into blocks, 128 MB by default, each copied three times. With rack awareness, copies are spread over two racks.\n\n## Failure\nIf a DataNode stops sending heartbeats, the NameNode copies its blocks from surviving replicas. A standby NameNode gives high availability.\n\n## Small files\nEvery file and block uses NameNode memory, so millions of tiny files are a serious problem. Combine them.\n\n## Common mistakes\n- Believing the NameNode stores data.\n- Expecting to edit a file in place. HDFS is write once, append.\n\n## Interview angle\nWalk through what happens when a DataNode dies.",
+   "lang": "python",
+   "code": "blocks = {\"b1\": [\"n1\", \"n2\", \"n3\"], \"b2\": [\"n2\", \"n3\", \"n4\"]}\ndead = \"n2\"\nnodes = [\"n1\", \"n2\", \"n3\", \"n4\"]\nfor name, holders in blocks.items():\n    alive = [n for n in holders if n != dead]\n    spare = [n for n in nodes if n != dead and n not in alive]\n    alive += spare[:3 - len(alive)]\n    print(name, sorted(alive))",
+   "task": "With blocks {\"b1\": [\"n1\",\"n2\"]}, print the replicas that remain after n1 fails.",
+   "solution": "blocks = {\"b1\": [\"n1\",\"n2\"]}\nprint([n for n in blocks[\"b1\"] if n != \"n1\"])",
+   "hint": "Filter out the failed node.",
+   "quiz": [
+    [
+     "What does the NameNode hold?",
+     "Metadata and block locations."
+    ],
+    [
+     "Default replication?",
+     "3"
+    ],
+    [
+     "Why are small files bad?",
+     "They use NameNode memory."
+    ]
+   ],
+   "run": true,
+   "id": "hd02",
+   "output": "b1 ['n1', 'n3', 'n4']\nb2 ['n1', 'n3', 'n4']",
+   "solution_output": "['n2']"
+  },
+  {
+   "title": "HDFS commands",
+   "level": 1,
+   "text": "## The shell\nCommands start with hdfs dfs and look like Linux file commands.\n\n## Essentials\n- -ls lists, -mkdir -p creates folders.\n- -put uploads, -get downloads.\n- -cat prints, -tail shows the end.\n- -du -h shows sizes, -rm -r deletes.\n- -setrep changes replication.\n\n## Care\nDeleted files may go to trash, but -skipTrash removes them at once.\n\n## Practice\nRun these in a Hadoop Docker image or a small cloud cluster.\n\n## Common mistakes\n- Confusing local paths with HDFS paths.\n- Using cat on a huge file without head.\n\n## Interview angle\nSay how you would check the size and health of a directory (du and hdfs fsck).",
+   "lang": "text",
+   "code": "hdfs dfs -mkdir -p /data/sales/raw\nhdfs dfs -put sales.csv /data/sales/raw/\nhdfs dfs -ls -h /data/sales/raw\nhdfs dfs -cat /data/sales/raw/sales.csv | head -5\nhdfs dfs -du -s -h /data/sales\nhdfs fsck /data/sales -files -blocks",
+   "task": "Write commands to create /data/logs, upload app.log into it and list the folder.",
+   "solution": "hdfs dfs -mkdir -p /data/logs\nhdfs dfs -put app.log /data/logs/\nhdfs dfs -ls /data/logs",
+   "hint": "mkdir, put, ls.",
+   "quiz": [
+    [
+     "Which command uploads?",
+     "-put"
+    ],
+    [
+     "What does -du -s -h give?",
+     "Total size in readable units."
+    ],
+    [
+     "What checks block health?",
+     "hdfs fsck"
+    ]
+   ],
+   "run": false,
+   "id": "hd03",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "The MapReduce model",
+   "level": 2,
+   "text": "## Three stages\n- **Map** turns each input record into key-value pairs.\n- **Shuffle and sort** brings all values of one key together.\n- **Reduce** combines the values for each key.\n\n## Combiner\nA **combiner** pre-aggregates on the map side to cut network traffic. It is safe only when the operation can be applied in pieces, such as sum or max, not a plain average.\n\n## Cost\nEach job writes to disk, so chains of jobs are slow. This is the main reason Spark became popular.\n\n## Common mistakes\n- Using an average as a combiner.\n- Ignoring a hot key that overloads one reducer.\n\n## Interview angle\nExplain word count, the standard example.",
+   "lang": "python",
+   "code": "from itertools import groupby\nlines = [\"big data big ideas\", \"data wins\"]\npairs = [(w, 1) for line in lines for w in line.split()]     # map\npairs.sort()                                                  # shuffle and sort\nfor word, group in groupby(pairs, key=lambda p: p[0]):        # reduce\n    print(word, sum(n for _, n in group))",
+   "task": "Using map and reduce steps, print the maximum temperature per city for [(\"A\",20),(\"B\",31),(\"A\",25)].",
+   "solution": "from itertools import groupby\nrows = sorted([(\"A\",20),(\"B\",31),(\"A\",25)])\nfor city, group in groupby(rows, key=lambda p: p[0]):\n    print(city, max(t for _, t in group))",
+   "hint": "Sort by key, then groupby.",
+   "quiz": [
+    [
+     "What happens between map and reduce?",
+     "Shuffle and sort."
+    ],
+    [
+     "What is a combiner?",
+     "A map-side pre-aggregation."
+    ],
+    [
+     "Why is MapReduce slow for chains?",
+     "It writes to disk each time."
+    ]
+   ],
+   "run": true,
+   "id": "hd04",
+   "output": "big 2\ndata 2\nideas 1\nwins 1",
+   "solution_output": "A 25\nB 31"
+  },
+  {
+   "title": "Hadoop Streaming with Python",
+   "level": 2,
+   "text": "## Streaming\nHadoop Streaming lets any program be a mapper or reducer. It reads lines from standard input and writes key, tab, value to standard output.\n\n## Running it\n```\nmapred streaming -input /in -output /out \\\n  -mapper \"python3 mapper.py\" -reducer \"python3 reducer.py\" \\\n  -file mapper.py -file reducer.py\n```\n\n## The reducer's promise\nInput arrives sorted by key, so the reducer only needs to remember the current key and total.\n\n## Testing locally\ncat data | python3 mapper.py | sort | python3 reducer.py\n\n## Common mistakes\n- Forgetting to emit the last key.\n- Reusing an existing output folder, which makes the job fail.\n\n## Interview angle\nExplain why the reducer can run in constant memory.",
+   "lang": "python",
+   "code": "def mapper(lines):\n    for line in lines:\n        city, amount = line.split(\",\")\n        yield f\"{city}\\t{amount}\"\n\ndef reducer(lines):\n    key, total = None, 0\n    for line in lines:\n        city, amount = line.split(\"\\t\")\n        if key is not None and city != key:\n            print(key, total)\n            total = 0\n        key, total = city, total + int(amount)\n    if key is not None:\n        print(key, total)\n\nreducer(sorted(mapper([\"Nairobi,5\", \"Arusha,2\", \"Nairobi,7\"])))",
+   "task": "Write a mapper that emits word and 1 for \"a b a\", sort, and print the counts.",
+   "solution": "from collections import Counter\npairs = sorted(f\"{w}\\t1\" for w in \"a b a\".split())\nfor word, n in sorted(Counter(p.split(\"\\t\")[0] for p in pairs).items()):\n    print(word, n)",
+   "hint": "Count the key before the tab.",
+   "quiz": [
+    [
+     "How does a streaming mapper receive data?",
+     "Standard input."
+    ],
+    [
+     "What separates key and value?",
+     "A tab."
+    ],
+    [
+     "Why can the reducer use little memory?",
+     "Input is sorted by key."
+    ]
+   ],
+   "run": true,
+   "id": "hd05",
+   "output": "Arusha 2\nNairobi 12",
+   "solution_output": "a 2\nb 1"
+  },
+  {
+   "title": "YARN and resource management",
+   "level": 2,
+   "text": "## Components\n- **ResourceManager** allocates resources for the cluster.\n- **NodeManager** runs on each machine.\n- **ApplicationMaster** manages one job.\n- A **container** is a slice of memory and CPU.\n\n## Schedulers\nThe capacity scheduler gives teams guaranteed shares. The fair scheduler balances running jobs.\n\n## Operating it\nUse yarn to list applications, read logs and stop a stuck job.\n\n## Common mistakes\n- Requesting more memory per container than a node has.\n- Debugging without reading the container logs.\n\n## Interview angle\nTrace a job: submit, ApplicationMaster starts, containers are granted, tasks run.",
+   "lang": "text",
+   "code": "yarn node -list\nyarn application -list -appStates RUNNING\nyarn logs -applicationId application_123_0001\nyarn application -kill application_123_0001\n\nspark-submit --master yarn --deploy-mode cluster \\\n  --num-executors 4 --executor-memory 4g --executor-cores 2 job.py",
+   "task": "Write a command that submits etl.py to YARN with 2 executors of 2 GB each.",
+   "solution": "spark-submit --master yarn --num-executors 2 --executor-memory 2g etl.py",
+   "hint": "Use spark-submit with --master yarn.",
+   "quiz": [
+    [
+     "Who allocates cluster resources?",
+     "ResourceManager"
+    ],
+    [
+     "What is a container?",
+     "A slice of CPU and memory."
+    ],
+    [
+     "Command to read job logs?",
+     "yarn logs"
+    ]
+   ],
+   "run": false,
+   "id": "hd06",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "Hive: SQL on Hadoop",
+   "level": 2,
+   "text": "## What Hive is\nHive turns SQL into distributed jobs over files. The **metastore** records table names, columns and locations, and Spark can use it too.\n\n## Table types\n- **Managed**: dropping the table deletes the data.\n- **External**: dropping removes only the definition.\n\n## Partitions and buckets\nPartitions are folders by column value, so filters skip data. Buckets split by a hash of a column, which helps joins.\n\n## Common mistakes\n- Querying a partitioned table with no partition filter.\n- Making raw data a managed table.\n\n## Interview angle\nExplain managed versus external, and schema on read.",
+   "lang": "text",
+   "code": "CREATE EXTERNAL TABLE sales (\n  order_id INT,\n  amount DECIMAL(10,2)\n)\nPARTITIONED BY (day STRING)\nSTORED AS PARQUET\nLOCATION '/data/sales';\n\nMSCK REPAIR TABLE sales;\n\nSELECT day, SUM(amount)\nFROM sales\nWHERE day >= '2026-01-01'\nGROUP BY day;",
+   "task": "Write an external Parquet table logs(user_id INT) partitioned by day at /data/logs.",
+   "solution": "CREATE EXTERNAL TABLE logs (user_id INT)\nPARTITIONED BY (day STRING)\nSTORED AS PARQUET\nLOCATION '/data/logs';",
+   "hint": "PARTITIONED BY comes before STORED AS.",
+   "quiz": [
+    [
+     "Dropping an external table deletes data?",
+     "No."
+    ],
+    [
+     "What does the metastore hold?",
+     "Table definitions."
+    ],
+    [
+     "Why partition?",
+     "To skip data when filtering."
+    ]
+   ],
+   "run": false,
+   "id": "hd07",
+   "output": "",
+   "solution_output": ""
+  },
+  {
+   "title": "File formats and compression",
+   "level": 2,
+   "text": "## Formats\n- **CSV/JSON**: readable, slow, weak types.\n- **Avro**: row based with a schema; good for streaming and writing.\n- **Parquet** and **ORC**: column based; good for analytics.\n\n## Compression\nSnappy is fast. Gzip is smaller but a gzip text file **cannot be split**, so one task must read all of it. Inside Parquet or ORC, compression works block by block, so splitting still works.\n\n## Why columns help\nReading two columns of fifty skips most of the bytes, and similar values compress well.\n\n## Common mistakes\n- Huge gzip CSV files.\n- Using CSV between pipeline steps.\n\n## Interview angle\nChoose a format and justify it from the read and write pattern.",
+   "lang": "python",
+   "code": "import gzip\nrows = [(\"KE\", i % 5) for i in range(1000)]\nby_row = \"\".join(f\"{c},{n}\\n\" for c, n in rows).encode()\nby_col = (\",\".join(c for c, _ in rows) + \"\\n\" + \",\".join(str(n) for _, n in rows)).encode()\nprint(len(by_row), len(by_col))\nprint(len(gzip.compress(by_col, mtime=0)) < len(by_col) / 10)",
+   "task": "Compress b\"a\" * 1000 with gzip and print whether the result is under 50 bytes.",
+   "solution": "import gzip\nprint(len(gzip.compress(b\"a\" * 1000, mtime=0)) < 50)",
+   "hint": "gzip.compress returns bytes.",
+   "quiz": [
+    [
+     "Best format for analytics?",
+     "Parquet or ORC"
+    ],
+    [
+     "Is a gzip text file splittable?",
+     "No."
+    ],
+    [
+     "Which format is row based with a schema?",
+     "Avro"
+    ]
+   ],
+   "run": true,
+   "id": "hd08",
+   "output": "5000 4999\nTrue",
+   "solution_output": "True"
+  }
+ ]
+}

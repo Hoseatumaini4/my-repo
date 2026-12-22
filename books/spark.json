@@ -1,0 +1,344 @@
+{
+ "id": "spark",
+ "prefix": "spark",
+ "title": "Spark",
+ "about": "PySpark for big data: DataFrames, SQL, joins, windows, performance and streaming.",
+ "chapters": [
+  {
+   "title": "How Spark works",
+   "level": 1,
+   "text": "## Why Spark\nSpark splits data into **partitions** and processes them in parallel, on one machine or a cluster.\n\n## The parts\n- The **driver** runs your program and plans the work.\n- **Executors** run tasks and hold data.\n- One **task** processes one partition.\n\n## Lazy evaluation\n**Transformations** (filter, select, groupBy) only build a plan. **Actions** (show, count, collect, write) run it. This lets Spark optimise the whole plan first.\n\n## Common mistakes\n- Calling collect() on large data, which pulls everything into the driver.\n- Using Spark for data that fits comfortably in pandas.\n\n## Interview angle\nExplain driver, executor, partition, transformation and action in one sentence each.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.range(1, 11, numPartitions=4)\nevens = df.filter(F.col(\"id\") % 2 == 0)      # transformation: nothing runs yet\nprint(df.rdd.getNumPartitions())\nprint(evens.count())                          # action\nprint([r.id for r in evens.collect()])        # safe: tiny result",
+   "task": "Create the numbers 1 to 100 and print how many divide by 7.",
+   "solution": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nprint(spark.range(1, 101).filter(F.col(\"id\") % 7 == 0).count())",
+   "hint": "Filter, then count.",
+   "quiz": [
+    [
+     "What triggers execution?",
+     "An action."
+    ],
+    [
+     "What does one task process?",
+     "One partition."
+    ],
+    [
+     "Why is collect() risky?",
+     "It loads all rows into the driver."
+    ]
+   ],
+   "run": true,
+   "id": "spark01",
+   "output": "4\n5\n[2, 4, 6, 8, 10]",
+   "solution_output": "14"
+  },
+  {
+   "title": "DataFrames and schemas",
+   "level": 1,
+   "text": "## Creating DataFrames\nFrom Python rows with createDataFrame, or from files with spark.read.csv, json and parquet.\n\n## Schema\nA **schema** lists column names and types. You can give it as a string such as \"city string, qty int\". Declaring it is faster and safer than inferSchema, which reads the data an extra time.\n\n## Basic operations\n- select() picks columns.\n- withColumn() adds or replaces one.\n- withColumnRenamed() renames.\n- drop() removes.\n\nDataFrames are **immutable**: each operation returns a new one.\n\n## Common mistakes\n- Forgetting to assign the result, then wondering why nothing changed.\n- Trusting inferred types for IDs with leading zeros.\n\n## Interview angle\nSay why you would declare a schema in production.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\norders = spark.createDataFrame(\n    [(\"Nairobi\", 3, 10.0), (\"Arusha\", 1, 25.0)],\n    \"city string, qty int, price double\")\nout = orders.withColumn(\"revenue\", F.col(\"qty\") * F.col(\"price\"))\nout.printSchema()\nout.show()",
+   "task": "Make a DataFrame with name string and score int (two rows: a 40, b 80), add a column doubled, and show it.",
+   "solution": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"a\", 40), (\"b\", 80)], \"name string, score int\")\ndf.withColumn(\"doubled\", F.col(\"score\") * 2).show()",
+   "hint": "withColumn with F.col.",
+   "quiz": [
+    [
+     "Are DataFrames mutable?",
+     "No."
+    ],
+    [
+     "Why declare a schema?",
+     "Speed and correct types."
+    ],
+    [
+     "Which method adds a column?",
+     "withColumn"
+    ]
+   ],
+   "run": true,
+   "id": "spark02",
+   "output": "root\n |-- city: string (nullable = true)\n |-- qty: integer (nullable = true)\n |-- price: double (nullable = true)\n |-- revenue: double (nullable = true)\n\n+-------+---+-----+-------+\n|   city|qty|price|revenue|\n+-------+---+-----+-------+\n|Nairobi|  3| 10.0|   30.0|\n| Arusha|  1| 25.0|   25.0|\n+-------+---+-----+-------+",
+   "solution_output": "+----+-----+-------+\n|name|score|doubled|\n+----+-----+-------+\n|   a|   40|     80|\n|   b|   80|    160|\n+----+-----+-------+"
+  },
+  {
+   "title": "Filtering, sorting and expressions",
+   "level": 1,
+   "text": "## Conditions\nUse & for and, | for or, ~ for not, and put **each condition in brackets**.\n\n## Helpful functions\n- F.when(...).otherwise(...) for branches.\n- F.col(\"x\").isin(\"a\", \"b\") to match a list.\n- isNull() and isNotNull() for missing values.\n- between(low, high) includes both ends.\n\n## Sorting\norderBy(F.desc(\"amount\")). A global sort moves data between partitions, so sort only when the output needs it.\n\n## Common mistakes\n- Writing and / or instead of & / |.\n- Comparing with == None. Use isNull().\n\n## Interview angle\nPrefer built-in functions to Python UDFs: Spark can optimise them.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(1, \"Nairobi\", 120), (2, \"Arusha\", 40), (3, None, 75)],\n                           \"id int, city string, amount int\")\n(df.filter((F.col(\"amount\") > 50) | F.col(\"city\").isNull())\n   .withColumn(\"size\", F.when(F.col(\"amount\") >= 100, \"large\").otherwise(\"regular\"))\n   .orderBy(F.desc(\"amount\"))\n   .show())",
+   "task": "From ages 12, 25, 70 (column age), show only those between 18 and 65.",
+   "solution": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(12,), (25,), (70,)], \"age int\")\ndf.filter(F.col(\"age\").between(18, 65)).show()",
+   "hint": "between includes both limits.",
+   "quiz": [
+    [
+     "Operator for and?",
+     "&"
+    ],
+    [
+     "How to test for null?",
+     "isNull()"
+    ],
+    [
+     "Why avoid Python UDFs?",
+     "Spark cannot optimise them and they are slower."
+    ]
+   ],
+   "run": true,
+   "id": "spark03",
+   "output": "+---+-------+------+-------+\n| id|   city|amount|   size|\n+---+-------+------+-------+\n|  1|Nairobi|   120|  large|\n|  3|   NULL|    75|regular|\n+---+-------+------+-------+",
+   "solution_output": "+---+\n|age|\n+---+\n| 25|\n+---+"
+  },
+  {
+   "title": "Grouping and aggregation",
+   "level": 2,
+   "text": "## Aggregating\ngroupBy(...).agg(...) returns one row per group. Name results with alias().\n\nUseful functions: F.count, F.sum, F.avg, F.min, F.max and F.countDistinct.\n\n## What happens inside\nRows with the same key must meet on one partition, so Spark performs a **shuffle**: data moves over the network. Spark first aggregates within each partition to reduce what moves.\n\n## Common mistakes\n- count(\"col\") skips nulls; count(\"*\") does not.\n- Ignoring skew: one very common key overloads one task.\n\n## Interview angle\nExplain what a shuffle is and why it is costly.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"Nairobi\", 120), (\"Arusha\", 40), (\"Nairobi\", 75), (\"Arusha\", 60)],\n                           \"city string, amount int\")\n(df.groupBy(\"city\")\n   .agg(F.count(\"*\").alias(\"orders\"), F.sum(\"amount\").alias(\"total\"), F.avg(\"amount\").alias(\"avg\"))\n   .orderBy(\"city\")\n   .show())",
+   "task": "For rows (x,3), (y,1), (x,5) with columns team and pts, show the maximum points per team, ordered by team.",
+   "solution": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"x\", 3), (\"y\", 1), (\"x\", 5)], \"team string, pts int\")\ndf.groupBy(\"team\").agg(F.max(\"pts\").alias(\"best\")).orderBy(\"team\").show()",
+   "hint": "agg with F.max.",
+   "quiz": [
+    [
+     "What is a shuffle?",
+     "Moving rows across partitions by key."
+    ],
+    [
+     "Does count(\"col\") count nulls?",
+     "No."
+    ],
+    [
+     "What is data skew?",
+     "A few keys holding most rows."
+    ]
+   ],
+   "run": true,
+   "id": "spark04",
+   "output": "+-------+------+-----+----+\n|   city|orders|total| avg|\n+-------+------+-----+----+\n| Arusha|     2|  100|50.0|\n|Nairobi|     2|  195|97.5|\n+-------+------+-----+----+",
+   "solution_output": "+----+----+\n|team|best|\n+----+----+\n|   x|   5|\n|   y|   1|\n+----+----+"
+  },
+  {
+   "title": "Spark SQL",
+   "level": 1,
+   "text": "## SQL on DataFrames\ncreateOrReplaceTempView(\"name\") makes a DataFrame queryable with spark.sql(). The result is again a DataFrame.\n\nSQL and the DataFrame API share the same optimiser, **Catalyst**, so choose whichever reads better.\n\n## Features\nCTEs, joins, window functions and CASE all work. Parameters can be passed safely with args, instead of building strings.\n\n## Common mistakes\n- Building queries by joining user input into a string.\n- Expecting a temp view to survive the session.\n\n## Interview angle\nSay that both forms produce the same physical plan.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nspark.createDataFrame([(\"Nairobi\", 120), (\"Arusha\", 40), (\"Nairobi\", 75)],\n                      \"city string, amount int\").createOrReplaceTempView(\"orders\")\nspark.sql(\"\"\"\n    SELECT city, SUM(amount) AS total\n    FROM orders\n    WHERE amount >= :least\n    GROUP BY city\n    ORDER BY total DESC\n\"\"\", args={\"least\": 50}).show()",
+   "task": "Register numbers 1 to 10 as view nums and use SQL to show their sum.",
+   "solution": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nspark.range(1, 11).createOrReplaceTempView(\"nums\")\nspark.sql(\"SELECT SUM(id) AS total FROM nums\").show()",
+   "hint": "spark.range then a temp view.",
+   "quiz": [
+    [
+     "How do you query a DataFrame with SQL?",
+     "Register a temp view."
+    ],
+    [
+     "Name of the optimiser?",
+     "Catalyst"
+    ],
+    [
+     "Safe way to pass values?",
+     "Query parameters (args)."
+    ]
+   ],
+   "run": true,
+   "id": "spark05",
+   "output": "+-------+-----+\n|   city|total|\n+-------+-----+\n|Nairobi|  195|\n+-------+-----+",
+   "solution_output": "+-----+\n|total|\n+-----+\n|   55|\n+-----+"
+  },
+  {
+   "title": "Joins and broadcast",
+   "level": 2,
+   "text": "## Join types\ninner, left, right, full, left_semi (keep left rows that match) and left_anti (keep left rows that do not).\n\n## Strategies\n- **Sort-merge join**: both sides are shuffled and sorted. Used for two large tables.\n- **Broadcast join**: the small table is copied to every executor, so the large one does not move. Request it with F.broadcast().\n\n## Common mistakes\n- Duplicate keys multiplying rows.\n- Broadcasting a table too big for memory.\n- Ambiguous columns: join on the column name, not an equality, to keep one copy.\n\n## Interview angle\nKnow when to broadcast and how to handle a skewed key (salting, or adaptive query execution).",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ncustomers = spark.createDataFrame([(1, \"Asha\"), (2, \"Juma\")], \"id int, name string\")\norders = spark.createDataFrame([(1, 10), (1, 20), (9, 30)], \"id int, amount int\")\norders.join(F.broadcast(customers), \"id\", \"left\").orderBy(\"amount\").show()\norders.join(customers, \"id\", \"left_anti\").show()",
+   "task": "Show the students (id 1, 2, 3) who have no score, where scores exist for ids 1 and 3.",
+   "solution": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nstudents = spark.createDataFrame([(1,), (2,), (3,)], \"id int\")\nscores = spark.createDataFrame([(1, 70), (3, 80)], \"id int, s int\")\nstudents.join(scores, \"id\", \"left_anti\").show()",
+   "hint": "Use left_anti.",
+   "quiz": [
+    [
+     "What does a broadcast join avoid?",
+     "Shuffling the large table."
+    ],
+    [
+     "Which join keeps unmatched left rows only?",
+     "left_anti"
+    ],
+    [
+     "What causes row multiplication?",
+     "Duplicate join keys."
+    ]
+   ],
+   "run": true,
+   "id": "spark06",
+   "output": "+---+------+----+\n| id|amount|name|\n+---+------+----+\n|  1|    10|Asha|\n|  1|    20|Asha|\n|  9|    30|NULL|\n+---+------+----+\n\n+---+------+\n| id|amount|\n+---+------+\n|  9|    30|\n+---+------+",
+   "solution_output": "+---+\n| id|\n+---+\n|  2|\n+---+"
+  },
+  {
+   "title": "Window functions",
+   "level": 2,
+   "text": "## Windows\nA window computes over related rows **without collapsing them**. Define it with Window.partitionBy(...).orderBy(...).\n\n## Functions\n- row_number, rank and dense_rank number rows.\n- lag and lead look back and ahead.\n- sum over an ordered window gives a running total.\n\n## Top N per group\nNumber rows within each group, then filter on the number. This is a very common interview task.\n\n## Common mistakes\n- Omitting partitionBy, which sends all rows to one partition.\n- Ties: row_number picks one arbitrarily unless you add a tie-breaker.\n\n## Interview angle\nContrast row_number, rank and dense_rank on tied values.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F, Window\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"A\", 1, 10), (\"A\", 2, 30), (\"A\", 3, 20), (\"B\", 1, 5), (\"B\", 2, 15)],\n                           \"shop string, day int, sales int\")\nby_day = Window.partitionBy(\"shop\").orderBy(\"day\")\n(df.withColumn(\"running\", F.sum(\"sales\").over(by_day))\n   .withColumn(\"change\", F.col(\"sales\") - F.lag(\"sales\").over(by_day))\n   .orderBy(\"shop\", \"day\")\n   .show())",
+   "task": "Using the same data, show the best sales day for each shop.",
+   "solution": "from pyspark.sql import SparkSession, functions as F, Window\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"A\", 1, 10), (\"A\", 2, 30), (\"A\", 3, 20), (\"B\", 1, 5), (\"B\", 2, 15)],\n                           \"shop string, day int, sales int\")\nbest = Window.partitionBy(\"shop\").orderBy(F.desc(\"sales\"), \"day\")\ndf.withColumn(\"n\", F.row_number().over(best)).filter(\"n = 1\").drop(\"n\").orderBy(\"shop\").show()",
+   "hint": "row_number ordered by sales descending, then filter.",
+   "quiz": [
+    [
+     "Do windows collapse rows?",
+     "No."
+    ],
+    [
+     "Function for the previous row?",
+     "lag"
+    ],
+    [
+     "Risk without partitionBy?",
+     "Everything goes to one partition."
+    ]
+   ],
+   "run": true,
+   "id": "spark07",
+   "output": "+----+---+-----+-------+------+\n|shop|day|sales|running|change|\n+----+---+-----+-------+------+\n|   A|  1|   10|     10|  NULL|\n|   A|  2|   30|     40|    20|\n|   A|  3|   20|     60|   -10|\n|   B|  1|    5|      5|  NULL|\n|   B|  2|   15|     20|    10|\n+----+---+-----+-------+------+",
+   "solution_output": "+----+---+-----+\n|shop|day|sales|\n+----+---+-----+\n|   A|  2|   30|\n|   B|  2|   15|\n+----+---+-----+"
+  },
+  {
+   "title": "Cleaning data at scale",
+   "level": 2,
+   "text": "## Common steps\n- dropDuplicates([\"key\"]) removes repeated keys.\n- dropna() and fillna() handle missing values.\n- F.trim, F.lower and F.regexp_replace tidy text.\n- cast() changes type. With bad text it fails in ANSI mode, so use try_cast.\n\n## Order matters\nStandardise text **before** removing duplicates, or \"ASHA \" and \"asha\" both survive.\n\n## Keep a record\nCount rows before and after each step, and send rejected rows to their own table.\n\n## Common mistakes\n- Filling missing numbers with 0 without saying so.\n- dropDuplicates keeping an arbitrary row when you need the latest.\n\n## Interview angle\nDescribe how you would keep the newest record per key: a window ordered by timestamp.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nraw = spark.createDataFrame([(\" Asha \", \"1,200\"), (\"asha\", \"1,200\"), (\"Juma\", \"n/a\")],\n                            \"name string, amount string\")\nclean = (raw.withColumn(\"name\", F.lower(F.trim(\"name\")))\n            .withColumn(\"amount\", F.expr(\"try_cast(replace(amount, ',', '') AS int)\"))\n            .dropDuplicates([\"name\", \"amount\"]))\nclean.orderBy(\"name\").show()\nprint(clean.filter(F.col(\"amount\").isNull()).count())",
+   "task": "Fill missing qty with 0 for rows (a, 2) and (b, null) and show the result.",
+   "solution": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(\"a\", 2), (\"b\", None)], \"item string, qty int\")\ndf.fillna({\"qty\": 0}).show()",
+   "hint": "fillna accepts a dict.",
+   "quiz": [
+    [
+     "Why trim before deduplicating?",
+     "So equal values match."
+    ],
+    [
+     "What does try_cast return for bad text?",
+     "Null"
+    ],
+    [
+     "How to keep the latest record?",
+     "Window by key ordered by time."
+    ]
+   ],
+   "run": true,
+   "id": "spark08",
+   "output": "+----+------+\n|name|amount|\n+----+------+\n|asha|  1200|\n|juma|  NULL|\n+----+------+\n\n1",
+   "solution_output": "+----+---+\n|item|qty|\n+----+---+\n|   a|  2|\n|   b|  0|\n+----+---+"
+  },
+  {
+   "title": "Files, partitioning and Parquet",
+   "level": 2,
+   "text": "## Formats\n**Parquet** stores data by column, compressed, with its schema. Queries read only the columns they need. CSV is readable but slow and untyped.\n\n## Partitioned writes\nwrite.partitionBy(\"country\") creates a folder per value. Filtering on that column skips other folders: **partition pruning**.\n\n## Controlling file count\nrepartition(n) shuffles to n partitions. coalesce(n) merges without a full shuffle, for reducing only.\n\n## Common mistakes\n- Partitioning by a high-cardinality column, creating millions of tiny files.\n- coalesce(1) on big data.\n\n## Interview angle\nExplain the small files problem.",
+   "lang": "python",
+   "code": "import tempfile\nfrom pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\npath = tempfile.mkdtemp() + \"/sales\"\ndf = spark.createDataFrame([(\"KE\", 10), (\"TZ\", 20), (\"KE\", 30)], \"country string, amount int\")\ndf.write.partitionBy(\"country\").parquet(path)\nback = spark.read.parquet(path)\nback.filter(\"country = 'KE'\").orderBy(\"amount\").show()",
+   "task": "Write numbers 0 to 9 to Parquet, read them back and print the count.",
+   "solution": "import tempfile\nfrom pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\npath = tempfile.mkdtemp() + \"/n\"\nspark.range(10).write.parquet(path)\nprint(spark.read.parquet(path).count())",
+   "hint": "write.parquet then read.parquet.",
+   "quiz": [
+    [
+     "Is Parquet row or column based?",
+     "Column"
+    ],
+    [
+     "What is partition pruning?",
+     "Skipping folders that cannot match."
+    ],
+    [
+     "coalesce or repartition to reduce cheaply?",
+     "coalesce"
+    ]
+   ],
+   "run": true,
+   "id": "spark09",
+   "output": "+------+-------+\n|amount|country|\n+------+-------+\n|    10|     KE|\n|    30|     KE|\n+------+-------+",
+   "solution_output": "10"
+  },
+  {
+   "title": "Performance tuning",
+   "level": 3,
+   "text": "## Read the plan\ndf.explain() shows the physical plan. **Exchange** means a shuffle.\n\n## Main levers\n- Filter and select early.\n- cache() data you reuse, then unpersist().\n- Broadcast small tables.\n- Set spark.sql.shuffle.partitions to suit the data size.\n- Keep **adaptive query execution** on: it merges small partitions and handles skew.\n\n## Diagnosing\nIn the Spark UI, look for one task far slower than the rest (skew) and for spill to disk (memory pressure).\n\n## Common mistakes\n- Caching everything.\n- Tuning without measuring.\n\n## Interview angle\nWalk through how you would debug a slow job.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession, functions as F\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\nspark.conf.set(\"spark.sql.shuffle.partitions\", \"4\")\n\ndf = spark.range(100000).withColumn(\"g\", F.col(\"id\") % 3).cache()\nprint(df.count())                        # first action fills the cache\ndf.groupBy(\"g\").count().orderBy(\"g\").show()\nprint(spark.conf.get(\"spark.sql.adaptive.enabled\"))\ndf.unpersist()",
+   "task": "Set shuffle partitions to 8 and print the setting.",
+   "solution": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nspark.conf.set(\"spark.sql.shuffle.partitions\", \"8\")\nprint(spark.conf.get(\"spark.sql.shuffle.partitions\"))",
+   "hint": "spark.conf.set and get.",
+   "quiz": [
+    [
+     "What does Exchange mean in a plan?",
+     "A shuffle."
+    ],
+    [
+     "When to cache?",
+     "When the data is reused."
+    ],
+    [
+     "Sign of skew?",
+     "One task much slower than others."
+    ]
+   ],
+   "run": true,
+   "id": "spark10",
+   "output": "100000\n+---+-----+\n|  g|count|\n+---+-----+\n|  0|33334|\n|  1|33333|\n|  2|33333|\n+---+-----+\n\ntrue",
+   "solution_output": "8"
+  },
+  {
+   "title": "Machine learning with MLlib",
+   "level": 3,
+   "text": "## The pieces\n- **Transformer**: changes a DataFrame.\n- **Estimator**: has fit() and returns a model.\n- **Pipeline**: chains them.\n\nMLlib expects all features in one vector column, built with VectorAssembler.\n\n## When to use it\nUse MLlib when training data is too big for one machine. Otherwise scikit-learn offers more models and is often faster. Scoring a small model over huge data with Spark is also common.\n\n## Common mistakes\n- Fitting preprocessing on all data before splitting.\n- Forgetting a seed in randomSplit.\n\n## Interview angle\nExplain why a pipeline prevents leakage.",
+   "lang": "python",
+   "code": "from pyspark.sql import SparkSession\nfrom pyspark.ml import Pipeline\nfrom pyspark.ml.feature import VectorAssembler\nfrom pyspark.ml.regression import LinearRegression\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ntrain = spark.createDataFrame([(float(x), 2.0 * x + 1) for x in range(1, 9)], \"x double, y double\")\nmodel = Pipeline(stages=[\n    VectorAssembler(inputCols=[\"x\"], outputCol=\"features\"),\n    LinearRegression(featuresCol=\"features\", labelCol=\"y\"),\n]).fit(train)\nlr = model.stages[-1]\nprint(round(lr.coefficients[0], 2), round(lr.intercept, 2))",
+   "task": "Assemble columns a and b (one row: 1.0, 2.0) into a features vector and show it.",
+   "solution": "from pyspark.sql import SparkSession\nfrom pyspark.ml.feature import VectorAssembler\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\ndf = spark.createDataFrame([(1.0, 2.0)], \"a double, b double\")\nVectorAssembler(inputCols=[\"a\", \"b\"], outputCol=\"features\").transform(df).show()",
+   "hint": "VectorAssembler has transform().",
+   "quiz": [
+    [
+     "Which object has fit()?",
+     "An estimator."
+    ],
+    [
+     "What builds the feature vector?",
+     "VectorAssembler"
+    ],
+    [
+     "When is MLlib worthwhile?",
+     "When data exceeds one machine."
+    ]
+   ],
+   "run": true,
+   "id": "spark11",
+   "output": "2.0 1.0",
+   "solution_output": "+---+---+---------+\n|  a|  b| features|\n+---+---+---------+\n|1.0|2.0|[1.0,2.0]|\n+---+---+---------+"
+  },
+  {
+   "title": "Structured Streaming",
+   "level": 3,
+   "text": "## The model\nA stream is treated as a table that keeps growing. You write almost the same code as for batch.\n\n## Parts\n- **Source**: Kafka, files, or rate for testing.\n- **Trigger**: how often to process.\n- **Output mode**: append (new rows), update (changed rows) or complete (whole result).\n- **Checkpoint**: saved progress, so the job can restart safely.\n\n## Late data\nA **watermark** says how late an event may arrive before it is ignored.\n\n## Common mistakes\n- No checkpoint location in production.\n- Aggregating without a watermark, so state grows for ever.\n\n## Interview angle\nExplain exactly-once: replayable source, checkpoint and an idempotent sink.",
+   "lang": "python",
+   "code": "import tempfile, json\nfrom pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nsrc = tempfile.mkdtemp()\nwith open(src + \"/a.json\", \"w\") as f:\n    for c, a in [(\"KE\", 10), (\"TZ\", 5), (\"KE\", 7)]:\n        f.write(json.dumps({\"c\": c, \"a\": a}) + \"\\n\")\n\nstream = spark.readStream.schema(\"c string, a int\").json(src)\nq = (stream.groupBy(\"c\").sum(\"a\").writeStream\n     .outputMode(\"complete\").format(\"memory\").queryName(\"totals\")\n     .trigger(availableNow=True).start())\nq.awaitTermination()\nspark.sql(\"SELECT * FROM totals ORDER BY c\").show()",
+   "task": "Print whether the DataFrame from spark.readStream.format(\"rate\").load() is streaming.",
+   "solution": "from pyspark.sql import SparkSession\nspark = SparkSession.builder.master(\"local[2]\").appName(\"lab\").getOrCreate()\n\nprint(spark.readStream.format(\"rate\").load().isStreaming)",
+   "hint": "Use the isStreaming property.",
+   "quiz": [
+    [
+     "What does a checkpoint store?",
+     "Progress and state for restart."
+    ],
+    [
+     "Output mode for the whole result?",
+     "complete"
+    ],
+    [
+     "What is a watermark for?",
+     "Limiting how late data may be."
+    ]
+   ],
+   "run": true,
+   "id": "spark12",
+   "output": "+---+------+\n|  c|sum(a)|\n+---+------+\n| KE|    17|\n| TZ|     5|\n+---+------+",
+   "solution_output": "True"
+  }
+ ]
+}
