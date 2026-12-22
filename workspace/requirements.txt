@@ -1,0 +1,14 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+joblib
+pyspark
+fastapi
+uvicorn
+httpx
+streamlit
+boto3
+awscli
+moto[server]
+pytest

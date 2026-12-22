@@ -1,0 +1,6 @@
+workspace/job/data/
+workspace/job/out/
+__pycache__/
+*.db
+spark-warehouse/
+workspace/my-labs/

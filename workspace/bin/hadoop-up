@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+# Installs (first time) and starts a single-machine Hadoop: HDFS and local MapReduce.
+set -euo pipefail
+V=3.4.1
+DIR="$HOME/hadoop-$V"
+if [ ! -x "$DIR/bin/hdfs" ]; then
+  URL="https://archive.apache.org/dist/hadoop/common/hadoop-$V/hadoop-$V.tar.gz"
+  echo "Downloading Hadoop $V (about 1 GB, first time only)..."
+  curl -fL "$URL" -o "$HOME/hadoop.tar.gz"
+  echo "$(curl -fsSL "$URL.sha512" | grep -oE '[0-9a-f]{128}')  $HOME/hadoop.tar.gz" | sha512sum -c -
+  tar -xzf "$HOME/hadoop.tar.gz" -C "$HOME" && rm "$HOME/hadoop.tar.gz"
+fi
+cat > "$DIR/etc/hadoop/core-site.xml" <<X
+<configuration><property><name>fs.defaultFS</name><value>hdfs://localhost:9000</value></property></configuration>
+X
+cat > "$DIR/etc/hadoop/hdfs-site.xml" <<X
+<configuration>
+<property><name>dfs.replication</name><value>1</value></property>
+<property><name>dfs.namenode.name.dir</name><value>file://$HOME/hdfs/name</value></property>
+<property><name>dfs.datanode.data.dir</name><value>file://$HOME/hdfs/data</value></property>
+</configuration>
+X
+[ -d "$HOME/hdfs/name/current" ] || "$DIR/bin/hdfs" namenode -format -nonInteractive >/dev/null 2>&1
+"$DIR/bin/hdfs" --daemon start namenode
+"$DIR/bin/hdfs" --daemon start datanode
+"$DIR/bin/hdfs" dfsadmin -safemode wait >/dev/null
+sudo ln -sf "$DIR/bin/hdfs" /usr/local/bin/hdfs
+sudo ln -sf "$DIR/bin/hadoop" /usr/local/bin/hadoop
+sudo ln -sf "$DIR/bin/mapred" /usr/local/bin/mapred
+echo "HDFS is running. Try: hdfs dfs -ls /"

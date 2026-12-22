@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Run any book chapter for real.
+
+  lab list spark        chapters in a book
+  lab open spark 3      read the task and get your own file to edit
+  lab run spark 3       run your file
+  lab demo spark 3      run the worked example
+"""
+import json, os, re, sqlite3, subprocess, sys, tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+MINE = ROOT / 'workspace' / 'my-labs'
+
+
+def book(name):
+    path = ROOT / 'books' / f'{name}.json'
+    if not path.exists():
+        sys.exit('Books: ' + ', '.join(json.loads((ROOT / 'books/index.json').read_text())))
+    return json.loads(path.read_text())
+
+
+def extension(ch):
+    code = ch['code']
+    if ch['lang'] in ('python', 'r', 'sql'):
+        return {'python': 'py', 'r': 'R', 'sql': 'sql'}[ch['lang']]
+    if re.match(r'(hdfs|aws|git|docker|yarn|spark-submit|gcloud)\b', code):
+        return 'sh'
+    return 'txt'
+
+
+def shop_sql():
+    page = (ROOT / 'index.html').read_text()
+    data = re.search(r'const D=(\{.*?\});\n', page, re.S).group(1)
+    return json.loads(data)['sqlset']
+
+
+def run_shell(path):
+    """Shell chapters run in a new throwaway folder: a practice Git repo and the practice cloud only."""
+    box = Path(tempfile.mkdtemp(prefix='lab-scratch-'))
+    work, remote = box / 'work', box / 'remote.git'
+    (work / 'clean').mkdir(parents=True)
+    for name in ('sales.csv', 'app.py', 'report.py', 'report.parquet', 'app.log', 'clean/part.csv'):
+        (work / name).write_text('practice file\n')
+    env = {k: v for k, v in os.environ.items() if not k.startswith(('AWS_', 'GIT_'))}
+    env.update(AWS_ENDPOINT_URL='http://localhost:5000', AWS_ACCESS_KEY_ID='practice',
+               AWS_SECRET_ACCESS_KEY='practice', AWS_DEFAULT_REGION='us-east-1',
+               AWS_CONFIG_FILE=os.devnull, AWS_SHARED_CREDENTIALS_FILE=os.devnull,
+               GIT_AUTHOR_NAME='Learner', GIT_AUTHOR_EMAIL='learner@example.com',
+               GIT_COMMITTER_NAME='Learner', GIT_COMMITTER_EMAIL='learner@example.com')
+    for cmd in (['git', 'init', '-q', '--bare', remote], ['git', 'init', '-q', '-b', 'main'],
+                ['git', 'remote', 'add', 'origin', remote], ['git', 'commit', '-q', '--allow-empty', '-m', 'start']):
+        subprocess.run([str(c) for c in cmd], cwd=work, env=env, check=True)
+    return subprocess.call(['bash', '-x', str(path)], cwd=work, env=env)
+
+
+def run(path, code):
+    if path.suffix == '.py':
+        cmd = ['streamlit', 'run', path] if re.search(r'^import streamlit', code, re.M) else [sys.executable, path]
+    elif path.suffix == '.R':
+        cmd = ['Rscript', '-e', f'shiny::runApp(source("{path}")$value, port=8501)'] if 'library(shiny)' in code else ['Rscript', path]
+    elif path.suffix == '.sh':
+        return run_shell(path)
+    elif path.suffix == '.sql':
+        db = sqlite3.connect(':memory:')
+        db.executescript(shop_sql())
+        cur = db.execute(code.strip().rstrip(';'))
+        print(' | '.join(c[0] for c in cur.description))
+        for row in cur:
+            print(' | '.join('NULL' if v is None else str(v) for v in row))
+        return 0
+    else:
+        print(code)
+        print('\n(This one is for reading: it needs a tool that is not installed here.)')
+        return 0
+    return subprocess.call([str(c) for c in cmd], cwd=path.parent)
+
+
+def main():
+    args = sys.argv[1:]
+    if len(args) < 2 or args[0] not in ('list', 'open', 'run', 'demo'):
+        sys.exit(__doc__)
+    action, b = args[0], book(args[1])
+    if action == 'list':
+        for n, ch in enumerate(b['chapters'], 1):
+            print(f"{n:3}  {ch['title']}")
+        return 0
+    if len(args) < 3 or not args[2].isdigit() or not 1 <= int(args[2]) <= len(b['chapters']):
+        sys.exit(f"Give a chapter number from 1 to {len(b['chapters'])}.")
+    ch = b['chapters'][int(args[2]) - 1]
+    ext = extension(ch)
+    folder = MINE / args[1]
+    folder.mkdir(parents=True, exist_ok=True)
+    mine = folder / f'{int(args[2]):02}.{ext}'
+    if action == 'demo':
+        demo = folder / f'{int(args[2]):02}_demo.{ext}'
+        demo.write_text(ch['code'] + '\n')
+        return run(demo, ch['code'])
+    if not mine.exists():
+        mark = {'sql': '--'}.get(ext, '#')
+        mine.write_text(f"{mark} {ch['title']}\n{mark} Task: {ch['task']}\n\n")
+    if action == 'open':
+        print(f"{ch['title']}\n\nTask: {ch['task']}\nHint: {ch['hint']}\n\nEdit: {mine.relative_to(ROOT)}")
+        return 0
+    return run(mine, mine.read_text())
+
+
+if __name__ == '__main__':
+    sys.exit(main())

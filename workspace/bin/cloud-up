@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# A practice cloud on this machine (moto). Same aws commands, no account, no bill.
+set -euo pipefail
+pgrep -f "moto_server -p 5000" >/dev/null || nohup moto_server -p 5000 >/tmp/moto.log 2>&1 &
+mkdir -p ~/.aws
+if [ -f ~/.aws/config ] && ! grep -q "localhost:5000" ~/.aws/config; then
+  echo "You already have ~/.aws settings; not overwriting them." >&2; exit 1
+fi
+printf '[default]\nregion = us-east-1\nendpoint_url = http://localhost:5000\n' > ~/.aws/config
+printf '[default]\naws_access_key_id = practice\naws_secret_access_key = practice\n' > ~/.aws/credentials
+sleep 2
+echo "Practice cloud is running. It forgets everything when stopped. Try: aws s3 ls"

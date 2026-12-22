@@ -1,0 +1,10 @@
+{
+  "name": "Data Skills Lab work environment",
+  "image": "mcr.microsoft.com/devcontainers/python:3.12-bookworm",
+  "features": { "ghcr.io/devcontainers/features/docker-in-docker:2": {} },
+  "postCreateCommand": "bash .devcontainer/setup.sh",
+  "containerEnv": { "JAVA_HOME": "/usr/lib/jvm/java-17-openjdk-amd64" },
+  "remoteEnv": { "PATH": "${containerWorkspaceFolder}/workspace/bin:${containerEnv:PATH}" },
+  "forwardPorts": [8000, 8501, 9870],
+  "customizations": { "codespaces": { "openFiles": ["workspace/README.md"] }, "vscode": { "extensions": ["ms-python.python", "REditorSupport.r"] } }
+}
