@@ -106,6 +106,12 @@ function tick() {
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); else lastTick = Date.now(); });
 
+/* ---------- code runs ---------- */
+function track_run(e, ok) {
+  if (!session) return;
+  api('rpc/lab_run', { method: 'POST', body: JSON.stringify({ p_day: today(), p_item: e.id, p_course: e.track, p_title: e.title, p_ok: ok }) }).catch(() => {});
+}
+
 /* ---------- navigation and home ---------- */
 const clock = s => s < 60 ? `${Math.round(s)} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 function go(v) {
@@ -133,14 +139,18 @@ function openCourse(c) {
 function home() {
   for (const [kind, box] of [['Books', 'h-books'], ['Extra practice', 'h-extra']])
     $(box).replaceChildren(...courses().filter(c => c.kind === kind).map(c => {
-      const n = c.items.filter(e => prog[e.id]?.done).length, b = el('button', null, 'card course');
+      const n = c.items.filter(e => prog[e.id]?.done).length;
+      const total = c.items.reduce((t, e) => t + (e.practices?.length || 0), 0);
+      const solved = c.items.reduce((t, e) => t + (e.practices || []).filter((p, i) => prog[e.id + 'p' + (i + 1)]?.done).length, 0);
+      const b = el('button', null, 'card course');
       b.style.setProperty('--c', HUES[c.name] || '#4f46e5');
       const bar = el('div', null, 'track'), fill = el('i'); fill.style.width = 100 * n / c.items.length + '%'; bar.append(fill);
       b.append(el('span', SHORT[c.name] || c.name.slice(0, 2), 'badge'), el('h3', c.name), bar, el('span', `${n} of ${c.items.length} done`, 'note'));
+      if (total) b.append(el('span', `${solved} of ${total} practices solved`, 'note'));
       b.onclick = () => openCourse(c);
       return b;
     }));
-  const last = store.get('lab_last', null), all = courses().flatMap(c => c.items.map(e => ({ c, e })));
+  const last = store.get('lab_last', null), all = courses().flatMap(c => c.items.flatMap(e => [e, ...(e.practices || []).map((p, i) => practiceItem(e, i))].map(x => ({ c, e: x }))));
   const hit = all.find(x => x.e.id === last) || all[0];
   if (hit) {
     $('resume-title').textContent = `${hit.c.name}: ${hit.e.title}`;
@@ -171,12 +181,12 @@ async function fetchRange(name) {
   const [from, to] = bounds(name), q = (from ? `&day=gte.${today(from)}` : '') + `&day=lte.${today(to)}`;
   const [visits, items] = await Promise.all([
     pages('lab_visits?select=day,seconds,started_at&order=started_at' + q),
-    pages('lab_activity?select=day,item_id,course,title,seconds&order=day,item_id' + q)]);
+    pages('lab_activity?select=day,item_id,course,title,seconds,runs,passed&order=day,item_id' + q)]);
   return { visits, items, from: from || (visits[0] ? new Date(visits[0].day + 'T00:00') : new Date()), to };
 }
 function group(rows, key) {
   const m = new Map();
-  rows.forEach(r => { const g = m.get(r[key]) || { ...r, seconds: 0 }; g.seconds += r.seconds; m.set(r[key], g); });
+  rows.forEach(r => { const g = m.get(r[key]) || { ...r, seconds: 0, runs: 0, passed: 0 }; g.seconds += r.seconds; g.runs += r.runs || 0; g.passed += r.passed || 0; m.set(r[key], g); });
   return [...m.values()].sort((a, b) => b.seconds - a.seconds);
 }
 function grid(head, rows) {
@@ -196,10 +206,12 @@ async function report() {
   if (name !== range) return;
   shownReport = d;
   const first = today(d.from), last = today(d.to);
-  const done = Object.values(prog).filter(p => p.done && p.doneAt && p.doneAt >= first && p.doneAt <= last).length;
+  const finished = Object.entries(prog).filter(([, p]) => p.done && p.doneAt && p.doneAt >= first && p.doneAt <= last);
+  const solved = finished.filter(([id]) => /p\d$/.test(id)).length, done = finished.length - solved;
+  const runs = d.items.reduce((a, i) => a + (i.runs || 0), 0), passed = d.items.reduce((a, i) => a + (i.passed || 0), 0);
   const days = new Set(d.visits.map(v => v.day)).size;
   const tiles = el('div', null, 'grid');
-  [[clock(sum(d.visits)), 'time studied'], [d.visits.length, 'visits'], [days, 'days active'], [done, 'lessons completed']].forEach(([v, l]) => {
+  [[clock(sum(d.visits)), 'time studied'], [d.visits.length, 'visits'], [days, 'days active'], [done, 'lessons completed'], [solved, 'practices solved'], [runs, 'code runs'], [passed, 'correct runs']].forEach(([v, l]) => {
     const t = el('div', null, 'card tile'); t.append(el('b', v), el('span', l)); tiles.append(t);
   });
   box.replaceChildren(el('p', `${d.from.toDateString()} to ${d.to.toDateString()}`, 'note'), tiles);
@@ -222,9 +234,13 @@ async function report() {
   card.append(el('h3', byMonth ? 'Time per month' : 'Time per day'), chart, axis, tableView);
 
   const by = el('section'); by.append(el('h3', 'Time per course'), grid(['Course', 'Time'], group(d.items, 'course').map(g => [g.course, clock(g.seconds)])));
+  const lessons = d.items.filter(i => i.course !== 'App pages');
   const top = el('section'); top.append(el('h3', 'Lessons you spent most time on'),
-    grid(['Lesson', 'Course', 'Time'], group(d.items.filter(i => i.course !== 'App pages'), 'item_id').slice(0, 15).map(g => [g.title, g.course, clock(g.seconds)])));
-  const work = el('div', null, 'work'); work.append(card, by, top); box.append(work);
+    grid(['Lesson', 'Course', 'Time', 'Runs', 'Correct'], group(lessons, 'item_id').slice(0, 15).map(g => [g.title, g.course, clock(g.seconds), g.runs, g.passed])));
+  const log = el('section');
+  log.append(el('h3', 'Your activity, day by day'), grid(['Day', 'What you did', 'Time', 'Runs'],
+    [...lessons].sort((x, y) => y.day.localeCompare(x.day)).slice(0, 40).map(i => [i.day, `${i.course}: ${i.title}${prog[i.item_id]?.done ? ' ✓' : ''}`, clock(i.seconds), i.runs || 0])));
+  const work = el('div', null, 'work'); work.append(card, by, top, log); box.append(work);
 }
 function download() {
   if (!shownReport) return;

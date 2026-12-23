@@ -23,6 +23,7 @@
 <h2 id="title"></h2><div class="note" id="meta"></div>
 <details id="ld" open><summary>1. Study the idea</summary><div id="lesson" class="lesson"></div></details>
 <h2 style="font-size:15px;margin-top:14px">2. Write the code</h2>
+<div id="parts" class="row" hidden></div>
 <p id="task"></p>
 <details id="dd"><summary>Data available to you</summary><pre id="data"></pre></details>
 <div class="row"><button id="mShadow">Type over shadow code</button><button id="mOwn">On my own</button><span class="note" id="match" aria-live="polite"></span></div>
@@ -80,7 +81,7 @@ function nav(){
  const sel=$('course'),all=courses();
  sel.replaceChildren(...['Books','Extra practice'].map(k=>{const g=el('optgroup');g.label=k;all.filter(c=>c.kind===k).forEach(c=>{const o=el('option',`${c.name} (${c.items.filter(e=>prog[e.id]?.done).length}/${c.items.length})`);o.value=c.key;g.append(o)});return g}));
  sel.value=track;$('skills').hidden=track.startsWith('book:');
- $('list').replaceChildren(...filtered().map(e=>{const b=el('button');b.append(el('span',e.title,prog[e.id]?.done?'done':''),el('span',e.skill+' · level '+e.level,'meta'));b.setAttribute('aria-current',e===cur);b.onclick=()=>open(e);return b}));
+ $('list').replaceChildren(...filtered().map(e=>{const b=el('button');b.append(el('span',e.title,prog[e.id]?.done?'done':''),el('span',e.skill+' · level '+e.level,'meta'));b.setAttribute('aria-current',e===(cur?.of||cur));b.onclick=()=>open(e);return b}));
 }
 let mode='shadow';
 const field=()=>mode==='shadow'?'shadow':'code';
@@ -119,12 +120,16 @@ function blocks(box,text){text.split('```').forEach((part,i)=>{if(i%2){box.appen
 async function loadBooks(){
  let ids;try{ids=await(await fetch('books/index.json')).json()}catch(e){$('h-books').textContent='Books did not load. Reload the page.';return}
  const got=await Promise.all(ids.map(id=>fetch('books/'+id+'.json').then(r=>r.json()).catch(()=>null)));
- got.filter(Boolean).forEach(b=>{b.chapters=b.chapters.map((c,i)=>({id:c.id,book:b.id,track:b.title,skill:'Chapter '+(i+1),level:c.level,title:c.title,task:c.task,sol:c.solution,code:c.code,output:c.output,solOut:c.solution_output,hint:c.hint,text:c.text,quiz:c.quiz,start:c.lang==='sql'?'':'',setup:'',exp:'',note:'',lang:c.lang,run:c.run}));BOOKS.push(b)});
+ got.filter(Boolean).forEach(b=>{b.chapters=b.chapters.map((c,i)=>({id:c.id,book:b.id,track:b.title,skill:'Chapter '+(i+1),level:c.level,title:c.title,task:c.task,sol:c.solution,code:c.code,output:c.output,solOut:c.solution_output,practices:c.practices||[],hint:c.hint,text:c.text,quiz:c.quiz,start:c.lang==='sql'?'':'',setup:'',exp:'',note:'',lang:c.lang,run:c.run}));BOOKS.push(b)});
  nav();if(page==='home')home()}
 function dataText(e){if(e.track==='SQL')return D.sqlset;if(e.track==='Projects')return 'Use any dataset you like.';if(e.track==='Cloud'&&!e.setup)return 'Described in the task.';return e.setup||'Described in the task.'}
+function practiceItem(ch,i){const p=ch.practices[i];ch.made=ch.made||[];
+ return ch.made[i]=ch.made[i]||{...ch,id:ch.id+'p'+(i+1),of:ch,title:ch.title+' · Practice '+(i+1),task:p.task,hint:p.hint,sol:p.solution,code:p.solution,output:p.output,solOut:p.output,practices:[],made:null}}
+function parts(e){const box=$('parts'),ch=e.of||e,list=ch.practices||[];box.hidden=!list.length;
+ box.replaceChildren(...[ch,...list.map((p,i)=>practiceItem(ch,i))].map((x,i)=>{const b=el('button',i?'Practice '+i:'Lesson example',prog[x.id]?.done?'done':'');b.setAttribute('aria-pressed',x.id===e.id);b.onclick=()=>open(x);return b}))}
 function open(e){
- cur=e;$('title').textContent=e.title;$('meta').textContent=e.track+' · '+e.skill+' · level '+e.level;$('task').textContent=e.task;
- lesson(e);setMode('shadow');$('data').textContent=dataText(e);$('hint').textContent=e.hint;$('sol').textContent=e.sol;
+ cur=e;parts(e);$('title').textContent=e.title;$('meta').textContent=e.track+' · '+e.skill+' · level '+e.level;$('task').textContent=e.task;
+ lesson(e);setMode(e.of?'own':'shadow');$('data').textContent=dataText(e);$('hint').textContent=e.hint;$('sol').textContent=e.sol;
  ['dd','expd','hd','sd'].forEach(i=>$(i).open=false);$('ld').open=true;
  if(!e.book){$('expd').hidden=!e.exp;$('exp').textContent=e.exp}$('out').replaceChildren();lastRun='';
  const isSql=e.book?e.lang==='sql':e.track==='SQL',kind=runKind(e);stopCode();
@@ -134,7 +139,7 @@ function open(e){
  $('mark').textContent=prog[e.id]?.done?'Mark as not done':'Mark as done';
  drawChat();nav();if(page==='learn')store.set('lab_last',e.id);
 }
-function setDone(v){prog[cur.id]={...prog[cur.id],[field()]:$('code').value,done:v,doneAt:v?prog[cur.id]?.doneAt||today():null};persist(cur.id);$('mark').textContent=v?'Mark as not done':'Mark as done';nav()}
+function setDone(v){prog[cur.id]={...prog[cur.id],[field()]:$('code').value,done:v,doneAt:v?prog[cur.id]?.doneAt||today():null};persist(cur.id);$('mark').textContent=v?'Mark as not done':'Mark as done';parts(cur);nav()}
 function table(r){const w=el('div',null,'tw'),t=el('table'),h=el('tr');r.columns.forEach(c=>h.append(el('th',c)));t.append(h);r.values.slice(0,100).forEach(v=>{const tr=el('tr');v.forEach(x=>tr.append(el('td',x===null?'NULL':x)));t.append(tr)});w.append(t);return w}
 async function runAny(){
  const kind=runKind(cur);if(kind==='sql')return runSQL();if(!kind||$('run').disabled)return;
@@ -150,6 +155,7 @@ async function runAny(){
  if(r.out)o.append(el('pre',r.out));
  r.plots.forEach(p=>{const i=el('img');i.src='data:image/png;base64,'+p;i.alt='Plot from your code';i.style.maxWidth='100%';o.append(i)});
  lastRun=r.error?'error: '+r.error.slice(-600):(ok?'matched':'output: ')+r.out.slice(0,800);
+ track_run(ex,!!ok);
  if(ok&&m==='own')setDone(true);
 }
 async function runSQL(){
@@ -161,8 +167,9 @@ async function runSQL(){
   const ok=n(got)===n(want);
   o.append(el('p',ok?'Correct. Your rows match the solution.':got.values.length?'Not yet. Your rows or their order differ from the expected result.':'Your query returned no rows.',ok?'ok':'bad'),table(got));
   lastRun=(ok?'matched':'did not match')+'; first rows: '+JSON.stringify(got).slice(0,800);
+  track_run(cur,ok);
   if(ok&&mode==='own')setDone(true);
- }catch(e){o.append(el('p','SQL error: '+e.message,'bad'));lastRun='error: '+e.message}
+ }catch(e){o.append(el('p','SQL error: '+e.message,'bad'));lastRun='error: '+e.message;track_run(cur,false)}
 }
 function md(box,text){box.replaceChildren();text.split('```').forEach((p,i)=>{if(i%2)box.append(el('pre',p.replace(/^[\w+-]*\n/,'')));else if(p.trim())box.append(el('div',p.trim().replace(/\*\*/g,'')))})}
 function drawChat(){const c=$('chat');c.replaceChildren();(chats[cur.id]||[]).forEach(m=>{const d=el('div',null,'msg'+(m.role==='user'?' me':''));if(m.role==='user')d.textContent=m.shown||m.content;else md(d,m.content);c.append(d)});c.scrollTop=c.scrollHeight}
