@@ -1,1 +1,544 @@
-{"id": "sql", "prefix": "sq", "title": "SQL", "about": "From your first SELECT to window functions and modelling. Every query runs inside the app.", "chapters": [{"title": "Tables, keys and the relational model", "level": 1, "text": "## Why it matters\nMost company data lives in relational databases. SQL is how you get it out, so it is usually the first skill a data job tests.\n\n## The model\n- A **table** holds one kind of thing: orders, customers, products.\n- A **row** is one instance. A **column** is one attribute with a data type.\n- A **primary key** is a column (or set of columns) that identifies each row. It is unique and never missing.\n- A **foreign key** points at a primary key in another table. orders.customer_id points at customers.customer_id.\n\nStoring customer details once, and referring to them by key, is called **normalisation**. It stops the same fact being written in many places and drifting apart.\n\n## Grain\nBefore writing any query, say what one row means. In orders, one row is one order line. In customers, one row is one customer. This is the **grain**. Most wrong totals come from forgetting it, for example summing after a join that repeated rows.\n\n## Data types\n- INTEGER for whole numbers, REAL or DECIMAL for decimals.\n- TEXT for strings.\n- Dates are stored as date types in most databases. SQLite, used here, stores them as text in YYYY-MM-DD form, which still sorts correctly.\n\n## The sub-languages\n- **DQL** asks questions: SELECT.\n- **DML** changes rows: INSERT, UPDATE, DELETE.\n- **DDL** changes structure: CREATE, ALTER, DROP.\n\nAs an analyst you mostly use SELECT. Treat UPDATE and DELETE with care: without a WHERE clause they affect every row.\n\n## Interview angle\nBe ready to explain primary key versus foreign key, and to say the grain of a table you are shown. A strong habit is to count rows and count distinct keys as your first query on any new table. If the two differ, the key you assumed is not unique.", "lang": "sql", "code": "SELECT COUNT(*) AS row_count,\n  COUNT(DISTINCT order_id) AS unique_orders,\n  COUNT(DISTINCT customer_id) AS buyers\nFROM orders", "task": "Check whether customer_id is unique in customers: show the row count and the distinct count.", "solution": "SELECT COUNT(*) AS row_count,\n  COUNT(DISTINCT customer_id) AS unique_ids\nFROM customers", "hint": "Use COUNT(*) and COUNT(DISTINCT ...).", "quiz": [["What does the grain of a table mean?", "What one row represents."], ["Can a primary key be NULL?", "No. It must be unique and present."], ["What is a foreign key?", "A column that refers to the primary key of another table."]], "run": true, "id": "sq01", "output": "row_count | unique_orders | buyers\n10 | 10 | 5", "solution_output": "row_count | unique_ids\n6 | 6"}, {"title": "SELECT, aliases and expressions", "level": 1, "text": "## The basic shape\nA query reads data and returns a new table. It never changes the stored data.\n\n```\nSELECT columns\nFROM table\n```\n\n## Choosing columns\nList the columns you need, separated by commas. SELECT * returns everything. It is handy for a first look, but avoid it in real code: it reads more data than needed, costs more on cloud warehouses, and breaks when columns change.\n\n## Expressions\nA column in SELECT can be calculated:\n- Arithmetic: qty * price\n- Text joining: product || ' (' || category || ')'\n- Functions: ROUND(price, 1), UPPER(city)\n\n## Aliases\nAS gives a result column a clear name. Good names describe the measure and unit, such as revenue_usd rather than col3.\n\n## DISTINCT\nDISTINCT removes duplicate rows from the result. It applies to the whole row, not just the first column. SELECT DISTINCT city, category gives each different pair.\n\n## LIMIT\nLIMIT 5 returns only five rows. Some databases use TOP or FETCH FIRST instead. Without ORDER BY you get any five rows, not the \"first\" five.\n\n## Integer division\nIn SQLite and PostgreSQL, 7 / 2 gives 3 because both are integers. Write 7 * 1.0 / 2 to get 3.5. This silently ruins percentages, so watch for it.\n\n## Common mistakes\n- A missing comma turns the next name into an alias: SELECT city product gives one column called product.\n- Single quotes are for text values. Double quotes are for identifiers.\n\n## In real work\nStart every analysis by looking: a few rows, the distinct values of important columns, and the ranges of numbers. Surprises found now are cheap.", "lang": "sql", "code": "SELECT order_id,\n  product || ' in ' || city AS description,\n  qty * price AS revenue\nFROM orders\nLIMIT 5", "task": "List each different city and category pair.", "solution": "SELECT DISTINCT city, category\nFROM orders\nORDER BY city, category", "hint": "DISTINCT applies to the whole selected row.", "quiz": [["Why avoid SELECT * in production?", "It reads unneeded data and breaks when the table changes."], ["What does 7/2 return for integers in SQLite?", "3, because the decimal part is dropped."], ["Does LIMIT without ORDER BY give predictable rows?", "No. Row order is not guaranteed."]], "run": true, "id": "sq02", "output": "order_id | description | revenue\n1 | Rice 5kg in Nairobi | 17.0\n2 | Phone in Dar es Salaam | 120.0\n3 | Cooking oil in Arusha | 12.0\n4 | Headphones in Nairobi | 30.0\n5 | Rice 5kg in Kampala | 42.5", "solution_output": "city | category\nArusha | Food\nArusha | Home\nDar es Salaam | Electronics\nDar es Salaam | Home\nKampala | Food\nNairobi | Electronics\nNairobi | Food\nNairobi | Home"}, {"title": "Filtering with WHERE, and NULL logic", "level": 1, "text": "## WHERE\nWHERE keeps the rows for which a condition is true.\n\n- Comparison: =, <>, <, >, <=, >=\n- Ranges: price BETWEEN 10 AND 40 (both ends included)\n- Lists: city IN ('Nairobi','Arusha')\n- Patterns: product LIKE 'R%' (% is any run of characters, _ is one)\n- Combining: AND, OR, NOT\n\n## Operator order\nAND binds tighter than OR. a OR b AND c means a OR (b AND c). Use brackets whenever you mix them.\n\n## NULL means unknown\nNULL is not zero and not an empty string. Any comparison with NULL gives **unknown**, and WHERE keeps only true. So:\n- x = NULL never matches. Use x IS NULL.\n- x <> 'a' silently drops rows where x is NULL.\n- NOT IN with a list containing NULL returns no rows at all.\n\nThis **three-valued logic** (true, false, unknown) is a favourite interview topic because it causes real bugs.\n\n## Handling NULL\n- COALESCE(x, 0) returns the first value that is not NULL.\n- NULLIF(a, b) returns NULL when a equals b. NULLIF(y, 0) protects against division by zero.\n\n## Filtering dates\nWith YYYY-MM-DD text, order_date >= '2026-02-01' AND order_date < '2026-03-01' selects February. The half-open form (include the start, exclude the end) also works for timestamps, where BETWEEN often misses the last day.\n\n## Performance\nA condition on a plain column can use an index. Wrapping the column in a function, such as substr(order_date,1,7) = '2026-02', often cannot.", "lang": "sql", "code": "SELECT order_id, city, product, price\nFROM orders\nWHERE city IN ('Nairobi', 'Kampala')\n  AND (price > 30 OR category = 'Food')\nORDER BY order_id", "task": "Show order_id and order_date for February 2026 orders using a half-open date range.", "solution": "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= '2026-02-01'\n  AND order_date < '2026-03-01'\nORDER BY order_id", "hint": "Include the first day of February and exclude the first of March.", "quiz": [["How do you test for NULL?", "With IS NULL or IS NOT NULL."], ["Which binds tighter, AND or OR?", "AND."], ["What does COALESCE do?", "Returns its first non-NULL argument."]], "run": true, "id": "sq03", "output": "order_id | city | product | price\n1 | Nairobi | Rice 5kg | 8.5\n5 | Kampala | Rice 5kg | 8.5\n7 | Nairobi | Phone | 120.0\n9 | Kampala | Cooking oil | 4.0\n10 | Nairobi | Blender | 35.0", "solution_output": "order_id | order_date\n4 | 2026-02-02\n5 | 2026-02-11\n6 | 2026-02-18"}, {"title": "Sorting, top-N and pagination", "level": 1, "text": "## ORDER BY\nRows in a table have no guaranteed order. ORDER BY is the only way to promise one.\n\n- ASC is the default, DESC reverses it.\n- You can sort by several columns: ORDER BY city, price DESC sorts by city, then by price within each city.\n- You may sort by an alias or an expression.\n\n## Ties\nIf two rows are equal on every sort column, their order is undefined and may change between runs. Add a unique column, such as order_id, as the last key. This makes results **deterministic**, which matters for reports, tests and pagination.\n\n## Top-N\nORDER BY plus LIMIT answers \"what are the biggest\": the five largest orders, the three latest sign-ups.\n\n## Pagination\nLIMIT 10 OFFSET 20 skips 20 rows and returns the next 10. It is simple, but large offsets are slow because the database still produces the skipped rows. **Keyset pagination** is faster: remember the last value seen and ask for rows after it.\n\n```\nWHERE order_id > 40\nORDER BY order_id\nLIMIT 10\n```\n\n## NULL position\nDatabases disagree on whether NULLs sort first or last. SQLite puts them first in ascending order. Many databases support NULLS LAST to say what you want.\n\n## Custom order\nA CASE expression can impose a business order, such as Electronics first, then Home, then the rest.\n\n## Common mistakes\n- Sorting text that holds numbers: '100' comes before '9'. Store numbers as numbers, or CAST first.\n- Assuming GROUP BY sorts the output. It may happen to, but never rely on it.\n\n## In real work\nSort only when a person or a next step needs the order. Sorting millions of rows costs time and memory.", "lang": "sql", "code": "SELECT order_id, product, qty * price AS revenue\nFROM orders\nORDER BY revenue DESC, order_id\nLIMIT 3", "task": "Return the second page of orders (rows 4 to 6) ordered by order_id.", "solution": "SELECT order_id, product\nFROM orders\nORDER BY order_id\nLIMIT 3 OFFSET 3", "hint": "OFFSET skips rows.", "quiz": [["Why add a unique column to ORDER BY?", "To break ties so results repeat exactly."], ["Why are large OFFSETs slow?", "The skipped rows are still produced."], ["Does GROUP BY guarantee sorted output?", "No."]], "run": true, "id": "sq04", "output": "order_id | product | revenue\n2 | Phone | 120.0\n7 | Phone | 120.0\n5 | Rice 5kg | 42.5", "solution_output": "order_id | product\n4 | Headphones\n5 | Rice 5kg\n6 | Blender"}, {"title": "CASE and conditional logic", "level": 1, "text": "## CASE is SQL's if-else\n```\nCASE WHEN condition THEN value\n     WHEN condition THEN value\n     ELSE value\nEND\n```\n\nConditions are checked from top to bottom and the first true one wins. Without ELSE, unmatched rows get NULL.\n\n## Where to use it\n- **Binning**: turn a number into bands, such as small, medium, large.\n- **Recoding**: map messy codes to clean labels.\n- **Conditional aggregation**: count or sum only some rows.\n- **Custom sorting** inside ORDER BY.\n\n## Conditional aggregation\nThis is the most useful pattern to master. SUM(CASE WHEN category='Food' THEN qty*price ELSE 0 END) totals food revenue, while other columns total other things in the same pass. It turns rows into columns (a pivot) in any database.\n\nBecause a comparison gives 1 or 0 in SQLite, SUM(price > 30) counts matching rows. That shortcut is not portable, so prefer CASE in shared code.\n\n## Rates\nAVG(CASE WHEN x THEN 1.0 ELSE 0 END) is the share of rows where x is true. Use it for conversion rates, error rates and churn rates.\n\n## Common mistakes\n- Overlapping conditions in the wrong order: testing price > 10 before price > 100 means the second never matches.\n- Forgetting END.\n- Mixing text and numbers in different branches, which confuses types.\n\n## Real work\nBusiness rules often live in CASE expressions. When the same rule appears in many queries, move it into a lookup table or a view so there is one definition to change.\n\n## Interview angle\n\"Show monthly revenue with one column per category\" is a classic. The answer is conditional aggregation with GROUP BY month.", "lang": "sql", "code": "SELECT order_id,\n  qty * price AS revenue,\n  CASE\n    WHEN qty * price >= 100 THEN 'large'\n    WHEN qty * price >= 30 THEN 'medium'\n    ELSE 'small'\n  END AS size\nFROM orders\nORDER BY order_id", "task": "Per city, show total Food revenue and total Electronics revenue as two columns.", "solution": "SELECT city,\n  SUM(CASE WHEN category = 'Food' THEN qty*price ELSE 0 END) AS food,\n  SUM(CASE WHEN category = 'Electronics' THEN qty*price ELSE 0 END) AS electronics\nFROM orders\nGROUP BY city\nORDER BY city", "hint": "One SUM(CASE ...) per column.", "quiz": [["Which branch wins if two are true?", "The first one listed."], ["What is the result with no match and no ELSE?", "NULL."], ["How do you compute a rate with CASE?", "Average 1.0 for true and 0 for false."]], "run": true, "id": "sq05", "output": "order_id | revenue | size\n1 | 17.0 | small\n2 | 120.0 | large\n3 | 12.0 | small\n4 | 30.0 | medium\n5 | 42.5 | medium\n6 | 35.0 | medium\n7 | 120.0 | large\n8 | 36.0 | medium\n9 | 16.0 | small\n10 | 35.0 | medium", "solution_output": "city | food | electronics\nArusha | 12.0 | 0\nDar es Salaam | 0 | 120.0\nKampala | 58.5 | 0\nNairobi | 17.0 | 150.0"}, {"title": "Aggregate functions", "level": 1, "text": "## Summarising many rows into one\n- COUNT(*) counts rows.\n- COUNT(column) counts non-NULL values in that column.\n- COUNT(DISTINCT column) counts different values.\n- SUM, AVG, MIN, MAX do what their names say.\n\n## NULL behaviour\nAggregates skip NULL. AVG of (10, NULL, 20) is 15, not 10. If a missing value really means zero, say so with COALESCE before averaging. This choice changes results, so decide it on purpose.\n\nSUM over no rows returns NULL, not 0. COALESCE(SUM(x), 0) is a common guard.\n\n## Weighted averages\nThe average price per unit sold is not AVG(price). That treats a one-unit order and a hundred-unit order equally. Use SUM(qty*price) / SUM(qty).\n\n## Averages of averages\nAveraging each city's average gives each city equal weight, whatever its size. Go back to the raw rows unless equal weight is what you want.\n\n## Spread\nAverages hide variation. Report minimum and maximum, and where your database offers them, median and percentiles. SQLite has no built-in MEDIAN by default; the window function chapter shows a way.\n\n## Text aggregation\nGROUP_CONCAT (STRING_AGG elsewhere) joins values into one string, useful for quick inspection.\n\n## Common mistakes\n- Mixing an aggregate with a plain column without GROUP BY. SQLite allows it and returns an arbitrary value; PostgreSQL rejects it.\n- Rounding before summing, which accumulates error. Round at the end.\n\n## Real work\nA quick profile of any numeric column is count, non-null count, distinct count, minimum, average and maximum. Run it before trusting the column.", "lang": "sql", "code": "SELECT COUNT(*) AS orders,\n  SUM(qty) AS units,\n  SUM(qty * price) AS revenue,\n  ROUND(AVG(price), 2) AS simple_avg_price,\n  ROUND(SUM(qty * price) / SUM(qty), 2) AS per_unit\nFROM orders", "task": "Show the number of distinct products, cheapest price and dearest price.", "solution": "SELECT COUNT(DISTINCT product) AS products,\n  MIN(price) AS cheapest,\n  MAX(price) AS dearest\nFROM orders", "hint": "Three aggregates, no GROUP BY.", "quiz": [["How do COUNT(*) and COUNT(col) differ?", "COUNT(col) skips NULL values."], ["How is a per-unit average price computed?", "Total revenue divided by total quantity."], ["What does SUM return over zero rows?", "NULL."]], "run": true, "id": "sq06", "output": "orders | units | revenue | simple_avg_price | per_unit\n10 | 22 | 463.5 | 36.8 | 21.07", "solution_output": "products | cheapest | dearest\n6 | 4.0 | 120.0"}, {"title": "GROUP BY and HAVING", "level": 1, "text": "## Split, apply, combine\nGROUP BY puts rows with the same value into one group and returns one row per group. Aggregates are calculated inside each group.\n\n## The rule\nEvery column in SELECT must be either in GROUP BY or inside an aggregate. Otherwise the database does not know which of many values to show.\n\n## Grouping by several columns\nGROUP BY city, category gives one row per combination that exists. Combinations with no rows do not appear. To show them as zero, build the full list first with a CROSS JOIN and left join the facts.\n\n## WHERE versus HAVING\n- **WHERE** removes rows before grouping.\n- **HAVING** removes groups after grouping.\n\nFilter as early as possible. WHERE city='Nairobi' is better than the same test in HAVING, because fewer rows are grouped.\n\n## Logical processing order\nThe database behaves as if it runs: FROM and JOIN, then WHERE, GROUP BY, HAVING, window functions, SELECT, DISTINCT, ORDER BY, LIMIT. This explains why WHERE cannot use an aggregate, and why ORDER BY can use a SELECT alias.\n\n## Grouping by expressions\nGROUP BY substr(order_date,1,7) groups by month. Many databases offer date_trunc for this.\n\n## Percent of total\nCombine grouping with a subquery or a window: revenue of the group divided by revenue of everything.\n\n## Common mistakes\n- Expecting empty groups to appear.\n- Grouping by a name that is not unique. Group by the id, and include the name too.\n\n## Interview angle\nExpect \"find customers with more than N orders\". It is GROUP BY customer with HAVING COUNT(*) > N.", "lang": "sql", "code": "SELECT category,\n  COUNT(*) AS orders,\n  SUM(qty * price) AS revenue\nFROM orders\nWHERE order_date >= '2026-02-01'\nGROUP BY category\nHAVING COUNT(*) >= 2\nORDER BY revenue DESC", "task": "Show customer_id and order count for customers with at least 3 orders.", "solution": "SELECT customer_id, COUNT(*) AS n\nFROM orders\nGROUP BY customer_id\nHAVING COUNT(*) >= 3\nORDER BY customer_id", "hint": "Filter on the count with HAVING.", "quiz": [["Can WHERE use SUM()?", "No. Use HAVING for aggregates."], ["Do empty combinations appear after GROUP BY?", "No."], ["Which runs first, WHERE or GROUP BY?", "WHERE."]], "run": true, "id": "sq07", "output": "category | orders | revenue\nElectronics | 2 | 150.0\nHome | 3 | 106.0\nFood | 2 | 58.5", "solution_output": "customer_id | n\nC1 | 3"}, {"title": "Inner joins", "level": 2, "text": "## Why join\nData is split into tables to avoid repetition. A join puts related columns back together.\n\n```\nSELECT ...\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\n```\n\nThe letters o and c are **table aliases**. Prefix columns with them so readers know the source.\n\n## How to think about it\nImagine every order paired with every customer, keeping only the pairs where the ON condition is true. Real databases use much faster methods, such as hash joins and merge joins, but the result is the same.\n\n## Relationship types\n- **One to one**: each row matches at most one row.\n- **Many to one**: many orders, one customer. Row count stays the same.\n- **One to many**: one customer, many orders. Customer rows repeat.\n- **Many to many**: rows multiply on both sides. Usually goes through a linking table.\n\n## Fan-out\nIf you join orders to a table with several rows per customer, each order repeats and SUM inflates. Always check the key is unique on the \"one\" side, or aggregate before joining.\n\n## Rows can disappear\nAn inner join drops orders whose customer is missing. Compare row counts before and after.\n\n## Join conditions\nYou can join on several columns, or on ranges, for example matching a date to the price valid at that time. Put the matching logic in ON.\n\n## Common mistakes\n- Forgetting ON produces a CROSS JOIN: every combination.\n- Joining on names rather than ids. Names repeat and have typos.\n\n## Real work\nWrite down the grain before and after each join. This one habit prevents most reporting errors.", "lang": "sql", "code": "SELECT o.order_id, c.name, c.segment,\n  o.qty * o.price AS revenue\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nORDER BY o.order_id\nLIMIT 6", "task": "Show total revenue per customer name, highest first.", "solution": "SELECT c.name, SUM(o.qty * o.price) AS revenue\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.customer_id, c.name\nORDER BY revenue DESC", "hint": "Join first, then group.", "quiz": [["What happens to unmatched rows in an inner join?", "They are dropped."], ["What is fan-out?", "Rows repeating after a join, which inflates totals."], ["What does a join with no condition produce?", "Every combination of rows."]], "run": true, "id": "sq08", "output": "order_id | name | segment | revenue\n1 | Asha | Retail | 17.0\n2 | Baraka | Wholesale | 120.0\n3 | Neema | Retail | 12.0\n4 | Asha | Retail | 30.0\n5 | Okello | Wholesale | 42.5\n6 | Baraka | Wholesale | 35.0", "solution_output": "name | revenue\nBaraka | 155.0\nWanjiru | 120.0\nAsha | 82.0\nOkello | 58.5\nNeema | 48.0"}, {"title": "Outer joins, anti-joins and self joins", "level": 2, "text": "## LEFT JOIN\nKeeps every row of the left table. Where nothing matches on the right, its columns are NULL. RIGHT JOIN is the mirror image, and FULL OUTER JOIN keeps unmatched rows from both sides.\n\n## A classic trap\nA condition on the right table in WHERE removes the NULL rows and turns your LEFT JOIN into an inner join.\n\n```\nLEFT JOIN orders o ON o.customer_id = c.customer_id\n AND o.category = 'Food'     -- keeps all customers\nWHERE o.category = 'Food'    -- would drop customers with none\n```\n\nPut conditions about the optional table in ON.\n\n## Anti-join\n\"Which customers have never ordered?\" Left join and keep rows where the right key IS NULL, or use NOT EXISTS. These are clearer and safer than NOT IN, which fails when the list contains NULL.\n\n## Counting with outer joins\nUse COUNT(o.order_id), not COUNT(*). The latter counts the NULL-filled row as one order.\n\n## Self join\nA table joined to itself compares rows with each other: employees to their managers, or pairs of customers in the same segment. Give the two copies different aliases, and use a condition such as a.id < b.id to avoid listing each pair twice.\n\n## CROSS JOIN\nEvery combination. Useful to build a complete grid of months and categories, so that missing sales show as zero.\n\n## Real work\nChurn lists, unsold products and missing records in a data feed are all anti-joins. Reconciling two systems is often a FULL OUTER JOIN looking for NULLs on either side.", "lang": "sql", "code": "SELECT c.name, COUNT(o.order_id) AS food_orders\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id\n  AND o.category = 'Food'\nGROUP BY c.customer_id, c.name\nORDER BY food_orders DESC, c.name", "task": "List pairs of customer names in the Wholesale segment, each pair once.", "solution": "SELECT a.name AS first, b.name AS second\nFROM customers a\nJOIN customers b\n  ON a.segment = b.segment AND a.customer_id < b.customer_id\nWHERE a.segment = 'Wholesale' ", "hint": "Self join with a.customer_id < b.customer_id.", "quiz": [["Where do you filter the optional table of a LEFT JOIN?", "In the ON clause."], ["What is an anti-join?", "Rows in one table with no match in another."], ["Why COUNT(o.order_id) after a LEFT JOIN?", "So unmatched rows count as zero."]], "run": true, "id": "sq09", "output": "name | food_orders\nOkello | 2\nAsha | 1\nNeema | 1\nBaraka | 0\nJuma | 0\nWanjiru | 0", "solution_output": "first | second\nBaraka | Okello"}, {"title": "Set operations", "level": 2, "text": "## Stacking results\nJoins combine tables side by side. Set operations combine them top to bottom.\n\n- **UNION** returns rows from both queries and removes duplicates.\n- **UNION ALL** returns all rows, duplicates included.\n- **INTERSECT** returns rows present in both.\n- **EXCEPT** (MINUS in Oracle) returns rows in the first but not the second.\n\n## Rules\nBoth queries need the same number of columns with compatible types. Columns match by position, not by name. Names come from the first query. ORDER BY goes once, at the end.\n\n## UNION or UNION ALL\nUNION must find duplicates, which costs a sort or a hash. If you know there are none, or you want to keep them, use UNION ALL. Choosing UNION by habit can silently delete real repeated transactions.\n\n## Uses\n- Appending monthly tables with the same layout.\n- Building a label column: each branch adds a constant such as 'online' AS channel.\n- Comparing two versions of a table. A EXCEPT B and B EXCEPT A should both be empty if they match.\n- Adding a total row under a breakdown.\n\n## NULL\nUnlike in WHERE, set operations treat two NULLs as the same value when removing duplicates or intersecting.\n\n## Common mistakes\n- Columns in a different order in the two queries. The database will not complain if types are compatible, and your data lands in the wrong column.\n- Expecting order to be preserved without ORDER BY.\n\n## Interview angle\n\"Customers who bought Food but never Electronics\" is neatly solved with EXCEPT, and also with NOT EXISTS. Knowing both shows range.", "lang": "sql", "code": "SELECT customer_id FROM orders WHERE category = 'Food'\nEXCEPT\nSELECT customer_id FROM orders WHERE category = 'Electronics'\nORDER BY customer_id", "task": "List customers who bought both Home and Electronics.", "solution": "SELECT customer_id FROM orders WHERE category = 'Home'\nINTERSECT\nSELECT customer_id FROM orders WHERE category = 'Electronics'\nORDER BY customer_id", "hint": "INTERSECT keeps rows found in both.", "quiz": [["How do UNION and UNION ALL differ?", "UNION removes duplicates."], ["Are columns matched by name?", "No, by position."], ["Where does ORDER BY go?", "Once, after the last query."]], "run": true, "id": "sq10", "output": "customer_id\nC3\nC4", "solution_output": "customer_id\nC1\nC2"}, {"title": "Subqueries", "level": 2, "text": "## A query inside a query\n- **Scalar** subquery returns one value and can be used anywhere a value can.\n- **List** subquery returns one column, used with IN.\n- **Table** subquery returns a table, used in FROM with an alias.\n\n## Correlated subqueries\nA subquery that refers to the outer row is **correlated**. In logic it runs once for each outer row.\n\n```\nWHERE price > (SELECT AVG(price) FROM orders x\n               WHERE x.category = o.category)\n```\n\nThis compares each order with the average of its own category. Optimisers often rewrite it, but on large data a join to a grouped table or a window function is usually clearer and faster.\n\n## EXISTS\nEXISTS (subquery) is true if the subquery returns any row. It can stop at the first match and does not repeat outer rows, unlike a join. NOT EXISTS is the safe way to write \"has no\".\n\n## IN versus EXISTS versus JOIN\n- IN reads well for a short list.\n- EXISTS suits \"is there any related row\".\n- JOIN is needed when you want columns from the other table.\n\n## NOT IN warning\nIf the subquery returns even one NULL, NOT IN returns nothing. Filter NULLs out or use NOT EXISTS.\n\n## Common mistakes\n- A scalar subquery that returns several rows. Most databases raise an error; SQLite silently takes the first.\n- Deep nesting that nobody can read. Use CTEs.\n\n## Real work\nSubqueries are good for \"compare to the overall figure\", such as each category's share of total revenue.", "lang": "sql", "code": "SELECT o.order_id, o.category, o.price\nFROM orders o\nWHERE o.price > (\n  SELECT AVG(x.price) FROM orders x\n  WHERE x.category = o.category\n)\nORDER BY o.order_id", "task": "Show each category and its percentage of total revenue, rounded to 1 decimal.", "solution": "SELECT category,\n  ROUND(100.0 * SUM(qty*price) / (SELECT SUM(qty*price) FROM orders), 1) AS pct\nFROM orders\nGROUP BY category\nORDER BY pct DESC", "hint": "Divide by a scalar subquery, multiplying by 100.0.", "quiz": [["What makes a subquery correlated?", "It refers to columns of the outer query."], ["What does EXISTS return?", "True if at least one row is found."], ["What breaks NOT IN?", "A NULL in the subquery result."]], "run": true, "id": "sq11", "output": "order_id | category | price\n1 | Food | 8.5\n2 | Electronics | 120.0\n5 | Food | 8.5\n6 | Home | 35.0\n7 | Electronics | 120.0\n10 | Home | 35.0", "solution_output": "category | pct\nElectronics | 58.3\nHome | 22.9\nFood | 18.9"}, {"title": "Common table expressions and recursion", "level": 2, "text": "## Naming steps\nA CTE names an intermediate result for one statement.\n\n```\nWITH totals AS (SELECT ...),\n     ranked AS (SELECT ... FROM totals)\nSELECT ... FROM ranked\n```\n\nEach step can use the ones before it. A long nested query becomes a readable pipeline: clean, aggregate, compare, present.\n\n## CTE, view or temporary table\n- A **CTE** lives only inside one statement.\n- A **view** is a saved query that others can reuse.\n- A **temporary table** stores results physically for the session, useful when a heavy step is reused many times.\n\nWhether a CTE is computed once or inlined depends on the database, so do not assume it caches.\n\n## Recursive CTEs\nThey generate sequences and walk hierarchies.\n\n```\nWITH RECURSIVE n(i) AS (\n  SELECT 1\n  UNION ALL\n  SELECT i + 1 FROM n WHERE i < 5\n)\n```\n\nThe first part is the **anchor**. The second refers to the CTE itself and runs until it returns no rows. Always have a stopping condition.\n\n## Uses\n- A calendar of months or days, so gaps in data appear as zero.\n- Organisation charts, category trees, bills of materials.\n\n## Debugging\nTo inspect a step, change the final SELECT to read from that CTE. This is far easier than untangling nested subqueries.\n\n## Common mistakes\n- Forgetting the comma between CTEs, or writing WITH twice.\n- Recursion with no end.\n\n## Interview angle\nInterviewers like to see a problem broken into named steps. Talk through each CTE and its grain.", "lang": "sql", "code": "WITH RECURSIVE months(m) AS (\n  SELECT '2026-01-01'\n  UNION ALL\n  SELECT date(m, '+1 month') FROM months\n  WHERE m < '2026-04-01'\n)\nSELECT substr(m, 1, 7) AS month,\n  COALESCE(SUM(o.qty * o.price), 0) AS revenue\nFROM months\nLEFT JOIN orders o ON substr(o.order_date, 1, 7) = substr(m, 1, 7)\nGROUP BY m\nORDER BY m", "task": "With a CTE of revenue per customer, show customers above the average customer revenue.", "solution": "WITH t AS (\n  SELECT customer_id, SUM(qty*price) AS revenue\n  FROM orders GROUP BY customer_id\n)\nSELECT customer_id, revenue FROM t\nWHERE revenue > (SELECT AVG(revenue) FROM t)\nORDER BY revenue DESC", "hint": "Build the totals first, then compare with AVG from the same CTE.", "quiz": [["How long does a CTE exist?", "For one statement."], ["What are the two parts of a recursive CTE?", "The anchor and the recursive step."], ["Why build a calendar table?", "So periods with no data still appear."]], "run": true, "id": "sq12", "output": "month | revenue\n2026-01 | 149.0\n2026-02 | 107.5\n2026-03 | 207.0\n2026-04 | 0", "solution_output": "customer_id | revenue\nC2 | 155.0\nC5 | 120.0"}, {"title": "Window functions for ranking", "level": 2, "text": "## Calculate without collapsing\nGROUP BY returns one row per group. A window function keeps every row and adds a calculation across related rows.\n\n```\nfunction() OVER (PARTITION BY ... ORDER BY ...)\n```\n\n- **PARTITION BY** splits rows into independent groups.\n- **ORDER BY** sets the order inside each group.\n\n## Ranking functions\nFor scores 90, 90, 80:\n- ROW_NUMBER gives 1, 2, 3. Ties are broken arbitrarily unless you add a tie-breaker.\n- RANK gives 1, 1, 3. It leaves a gap.\n- DENSE_RANK gives 1, 1, 2. No gap.\n- NTILE(4) splits rows into four nearly equal buckets.\n\n## Top N per group\nThis is the most common use. Number the rows in a CTE, then filter. Windows are evaluated after WHERE, so you cannot filter on them directly.\n\n## Deduplication\nKeep the latest record per key: ROW_NUMBER partitioned by the key, ordered by timestamp descending, keep number 1. This is a daily task in data cleaning.\n\n## Aggregates as windows\nSUM(x) OVER (PARTITION BY city) puts each city's total beside every row, which makes share-of-group easy.\n\n## Median\nNumber the rows in order and count them, then average the middle one or two. The task in later practice is a good exercise.\n\n## Performance\nWindows usually require sorting by the partition and order keys. On big data, partition by something with many values so work spreads out.\n\n## Interview angle\nBe able to explain RANK versus DENSE_RANK versus ROW_NUMBER without hesitation.", "lang": "sql", "code": "SELECT city, order_id, qty * price AS revenue,\n  ROW_NUMBER() OVER (\n    PARTITION BY city\n    ORDER BY qty * price DESC, order_id\n  ) AS place,\n  SUM(qty * price) OVER (PARTITION BY city) AS city_total\nFROM orders\nORDER BY city, place", "task": "Keep only each customer's most recent order: customer_id, order_id, order_date.", "solution": "WITH r AS (\n  SELECT customer_id, order_id, order_date,\n    ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS n\n  FROM orders\n)\nSELECT customer_id, order_id, order_date FROM r\nWHERE n = 1 ORDER BY customer_id", "hint": "Number rows newest first, keep number 1.", "quiz": [["How does RANK treat ties?", "Same rank, then a gap."], ["Why wrap a window in a CTE before filtering?", "Windows are computed after WHERE."], ["What does PARTITION BY do?", "Restarts the calculation for each group."]], "run": true, "id": "sq13", "output": "city | order_id | revenue | place | city_total\nArusha | 8 | 36.0 | 1 | 48.0\nArusha | 3 | 12.0 | 2 | 48.0\nDar es Salaam | 2 | 120.0 | 1 | 155.0\nDar es Salaam | 6 | 35.0 | 2 | 155.0\nKampala | 5 | 42.5 | 1 | 58.5\nKampala | 9 | 16.0 | 2 | 58.5\nNairobi | 7 | 120.0 | 1 | 202.0\nNairobi | 10 | 35.0 | 2 | 202.0\nNairobi | 4 | 30.0 | 3 | 202.0\nNairobi | 1 | 17.0 | 4 | 202.0", "solution_output": "customer_id | order_id | order_date\nC1 | 10 | 2026-03-28\nC2 | 6 | 2026-02-18\nC3 | 8 | 2026-03-07\nC4 | 9 | 2026-03-15\nC5 | 7 | 2026-03-03"}, {"title": "Running totals, moving averages, LAG and LEAD", "level": 3, "text": "## Frames\nA **frame** is the slice of the partition a window function looks at, relative to the current row.\n\n```\nSUM(x) OVER (ORDER BY d\n  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)\n```\n\n- Running total: from the start to the current row.\n- Moving average of 3: ROWS BETWEEN 2 PRECEDING AND CURRENT ROW.\n\n## The default frame\nWith ORDER BY and no frame written, the default is RANGE from the start to the current row. RANGE treats tied values as one block, so tied rows show the same running total. Write ROWS when you mean row by row.\n\n## LAG and LEAD\nLAG(x) reads x from the previous row, LEAD(x) from the next. They power period-over-period change:\n\n```\n100.0 * (rev - LAG(rev) OVER (ORDER BY month))\n  / LAG(rev) OVER (ORDER BY month)\n```\n\nThe first row has no previous value, so the result is NULL.\n\n## Gaps\n\"3 rows preceding\" means three rows, not three months. If a month is missing, the average is wrong. Join to a calendar first.\n\n## Sessions and streaks\nUse LAG to find where the gap from the previous event is large, mark those rows with 1, then take a running sum of the marks. Each block gets its own number. This \"gaps and islands\" method is used for web sessions and login streaks.\n\n## FIRST_VALUE\nReturns the first value of the frame, for example each customer's first product.\n\n## Real work\nFinance, product and operations reports are full of growth rates and rolling averages. Always aggregate to the reporting period first, then apply the window.", "lang": "sql", "code": "WITH m AS (\n  SELECT substr(order_date, 1, 7) AS month,\n    SUM(qty * price) AS revenue\n  FROM orders\n  GROUP BY 1\n)\nSELECT month, revenue,\n  revenue - LAG(revenue) OVER (ORDER BY month) AS change,\n  SUM(revenue) OVER (ORDER BY month) AS running\nFROM m\nORDER BY month", "task": "For each customer order, show days since that customer's previous order.", "solution": "SELECT customer_id, order_date,\n  julianday(order_date) - julianday(\n    LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date)\n  ) AS days_since\nFROM orders\nORDER BY customer_id, order_date", "hint": "LAG within each customer, then julianday differences.", "quiz": [["What does LAG return on the first row?", "NULL unless a default is given."], ["How do ROWS and RANGE differ with ties?", "RANGE includes all tied rows together."], ["Why use a calendar before a moving average?", "Missing periods would otherwise be skipped."]], "run": true, "id": "sq14", "output": "month | revenue | change | running\n2026-01 | 149.0 | NULL | 149.0\n2026-02 | 107.5 | -41.5 | 256.5\n2026-03 | 207.0 | 99.5 | 463.5", "solution_output": "customer_id | order_date | days_since\nC1 | 2026-01-05 | NULL\nC1 | 2026-02-02 | 28.0\nC1 | 2026-03-28 | 54.0\nC2 | 2026-01-09 | NULL\nC2 | 2026-02-18 | 40.0\nC3 | 2026-01-20 | NULL\nC3 | 2026-03-07 | 46.0\nC4 | 2026-02-11 | NULL\nC4 | 2026-03-15 | 32.0\nC5 | 2026-03-03 | NULL"}, {"title": "Dates and text functions", "level": 2, "text": "## Dates\nDate handling differs between databases more than any other part of SQL. The ideas are the same:\n- **Extract** a part: year, month, weekday.\n- **Truncate** to a period: date_trunc in PostgreSQL, strftime in SQLite.\n- **Add** an interval.\n- **Difference** between two dates.\n\nIn SQLite: strftime('%Y-%m', d), date(d, '+7 day'), julianday(b) - julianday(a).\n\n## Time zones\nStore timestamps in UTC and convert when displaying. A sale at 01:00 in Nairobi happened the previous day in UTC, which can move it into another report.\n\n## Text\n- LOWER, UPPER change case.\n- TRIM, LTRIM, RTRIM remove spaces.\n- LENGTH counts characters.\n- substr(s, start, length) cuts a piece; positions start at 1.\n- REPLACE(s, old, new) substitutes.\n- instr(s, x) finds a position (other databases use POSITION or STRPOS).\n- || joins strings.\n\n## Pattern matching\nLIKE is simple and portable. Regular expressions are more powerful, but support and syntax vary.\n\n## Casting\nCAST(x AS INTEGER) converts types. Bad text may become 0 or raise an error depending on the database, so check for bad values first.\n\n## Common mistakes\n- Comparing dates stored in formats such as DD/MM/YYYY as text. They sort wrongly. Convert to YYYY-MM-DD.\n- Applying functions to indexed columns in WHERE, which can stop index use.\n\n## Real work\nCohort analysis groups customers by the month of their first order, then follows them. It needs exactly these tools: truncation and date differences.", "lang": "sql", "code": "SELECT order_id,\n  strftime('%m', order_date) AS month_no,\n  date(order_date, '+14 day') AS due_date,\n  UPPER(substr(city, 1, 3)) AS city_code\nFROM orders\nORDER BY order_id\nLIMIT 5", "task": "Show each customer's first order month (their cohort).", "solution": "SELECT customer_id,\n  strftime('%Y-%m', MIN(order_date)) AS cohort\nFROM orders\nGROUP BY customer_id\nORDER BY customer_id", "hint": "Take MIN of the date, then format it.", "quiz": [["Why store timestamps in UTC?", "To have one consistent reference across time zones."], ["Where does substr counting start?", "At 1."], ["What is a cohort?", "A group defined by a shared starting period."]], "run": true, "id": "sq15", "output": "order_id | month_no | due_date | city_code\n1 | 01 | 2026-01-19 | NAI\n2 | 01 | 2026-01-23 | DAR\n3 | 01 | 2026-02-03 | ARU\n4 | 02 | 2026-02-16 | NAI\n5 | 02 | 2026-02-25 | KAM", "solution_output": "customer_id | cohort\nC1 | 2026-01\nC2 | 2026-01\nC3 | 2026-01\nC4 | 2026-02\nC5 | 2026-03"}, {"title": "Cleaning data with SQL", "level": 2, "text": "## Profile first\nFor each column ask: how many rows, how many NULL, how many distinct, what are the extremes? Look at the most frequent values too. Unexpected spellings show up at once.\n\n## Standardise\nLOWER(TRIM(x)) removes the most common differences. A CASE or a mapping table turns variants such as 'Dar', 'DSM' and 'Dar es Salaam' into one value. A mapping table is better: it is visible, editable and reusable.\n\n## Deduplicate\nFind duplicates with GROUP BY on the business key and HAVING COUNT(*) > 1. Remove them in a query with ROW_NUMBER, keeping the newest or most complete row. Decide the rule before deleting anything.\n\n## Missing values\n- Leave as NULL when unknown.\n- COALESCE to a default when the default is true in the business.\n- NULLIF to turn sentinel values such as '' or -1 back into NULL.\n\n## Validate\nWrite queries that return only bad rows: negative quantities, dates in the future, orders with no matching customer. An empty result means the check passed. Schedule these as tests.\n\n## Outliers\nFlag rather than delete. A very large order may be a typing error or your best customer.\n\n## Keep raw data\nNever overwrite the source. Build cleaned views or tables from it, so every change can be explained and repeated.\n\n## Constraints\nThe best cleaning happens at entry: NOT NULL, UNIQUE, CHECK and foreign keys stop bad rows from being written.\n\n## Interview angle\n\"How would you find and remove duplicates?\" Answer with the key, the tie rule, ROW_NUMBER, and verification of row counts before and after.", "lang": "sql", "code": "WITH raw(name, city) AS (\n  VALUES (' asha ', 'nairobi'), ('ASHA', 'Nairobi '),\n         ('Juma', ''), ('Neema', 'ARUSHA')\n)\nSELECT DISTINCT\n  LOWER(TRIM(name)) AS name,\n  NULLIF(LOWER(TRIM(city)), '') AS city\nFROM raw\nORDER BY name", "task": "Write a check that lists orders with no matching customer or a quantity below 1; show the count of bad rows.", "solution": "SELECT COUNT(*) AS bad_rows\nFROM orders o\nLEFT JOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_id IS NULL OR o.qty < 1", "hint": "An anti-join plus a range condition.", "quiz": [["Why keep raw data unchanged?", "So cleaning can be checked and repeated."], ["What does NULLIF(x, empty string) do?", "Turns empty strings into NULL."], ["Should outliers be deleted automatically?", "No. Flag and investigate them."]], "run": true, "id": "sq16", "output": "name | city\nasha | nairobi\njuma | NULL\nneema | arusha", "solution_output": "bad_rows\n0"}, {"title": "Data modelling, indexes and performance", "level": 3, "text": "## Modelling for analysis\nOperational databases are normalised to keep writes correct. Analytical warehouses often use a **star schema**:\n- A **fact table** holds events and measures, such as orders.\n- **Dimension tables** describe them: customer, product, date.\n\nThis keeps queries short and fast to reason about. A **slowly changing dimension** keeps history, for example the city a customer lived in at the time of each order.\n\n## Indexes\nAn index is a sorted structure that lets the database find rows without reading the whole table. It speeds up filters and joins, and slows down writes and uses space. In a composite index the column order matters: an index on (city, order_date) helps filters on city, or city and date, much more than on date alone.\n\n## Reading a plan\nEXPLAIN shows how the database intends to run a query. Look for full scans of large tables, unexpected join methods and large sorts. In SQLite it is EXPLAIN QUERY PLAN.\n\n## Faster queries\n- Select only needed columns.\n- Filter early.\n- Avoid functions on filtered columns.\n- Aggregate before joining when possible.\n- Use UNION ALL when duplicates are fine.\n\n## Warehouses\nColumnar warehouses read only the columns you use and skip partitions that your filter excludes. There, partitioning and column choice matter more than indexes.\n\n## Transactions\nA transaction makes several changes succeed or fail together. ACID means atomicity, consistency, isolation and durability.\n\n## Real work\nMeasure before optimising. Change one thing and compare timings on realistic data volumes.", "lang": "sql", "code": "WITH dim_customer AS (\n  SELECT customer_id, segment FROM customers\n),\nfact AS (\n  SELECT customer_id, qty * price AS amount\n  FROM orders\n)\nSELECT d.segment, COUNT(*) AS lines, SUM(f.amount) AS revenue\nFROM fact f\nJOIN dim_customer d ON d.customer_id = f.customer_id\nGROUP BY d.segment\nORDER BY revenue DESC", "task": "Aggregate orders per customer in a CTE first, then join and total by segment.", "solution": "WITH per_customer AS (\n  SELECT customer_id, SUM(qty*price) AS revenue\n  FROM orders GROUP BY customer_id\n)\nSELECT c.segment, SUM(p.revenue) AS revenue\nFROM per_customer p\nJOIN customers c ON c.customer_id = p.customer_id\nGROUP BY c.segment\nORDER BY revenue DESC", "hint": "Reduce rows before the join.", "quiz": [["What is a fact table?", "A table of events with their measures."], ["What is the cost of an index?", "Slower writes and extra storage."], ["What does EXPLAIN show?", "The plan the database will use."]], "run": true, "id": "sq17", "output": "segment | lines | revenue\nRetail | 6 | 250.0\nWholesale | 4 | 213.5", "solution_output": "segment | revenue\nRetail | 250.0\nWholesale | 213.5"}]}
+{
+ "id": "sql",
+ "prefix": "sq",
+ "title": "SQL",
+ "about": "From your first SELECT to window functions and modelling. Every query runs inside the app.",
+ "chapters": [
+  {
+   "title": "Tables, keys and the relational model",
+   "level": 1,
+   "text": "## Tables\nA **table** holds one kind of thing, such as orders or customers. A **row** is one item. A **column** is one detail about it.\n```sql\nSELECT * FROM customers LIMIT 3;   -- 3 rows, all columns\n```\n## Keys\nA **primary key** is a column that names each row. No two rows share it.\n```sql\nSELECT COUNT(*) AS all_rows, COUNT(DISTINCT customer_id) AS ids FROM customers;   -- 6 and 6\n```\nA **foreign key** points to a key in another table. orders.customer_id points to customers.customer_id.\n```sql\nSELECT order_id, customer_id FROM orders LIMIT 3;\n```\n## What one row means\nThis is called the **grain**. Here, one row in orders is one order. Check it before you add things up.\n```sql\nSELECT COUNT(*) AS order_rows, COUNT(DISTINCT customer_id) AS buyers FROM orders;   -- 10 and 5\n```\n## Kinds of command\nSELECT reads data. INSERT, UPDATE and DELETE change rows. CREATE and DROP change tables.\n```sql\nSELECT name FROM customers WHERE customer_id = 'C1';   -- reads only\n```\n## Common mistakes\n- UPDATE or DELETE without WHERE changes every row.\n## Interview angle\nSay what one row means, then name the primary key and the foreign key.",
+   "lang": "sql",
+   "code": "SELECT COUNT(*) AS row_count,\n  COUNT(DISTINCT order_id) AS unique_orders,\n  COUNT(DISTINCT customer_id) AS buyers\nFROM orders",
+   "task": "Check whether customer_id is unique in customers: show the row count and the distinct count.",
+   "solution": "SELECT COUNT(*) AS row_count,\n  COUNT(DISTINCT customer_id) AS unique_ids\nFROM customers",
+   "hint": "Use COUNT(*) and COUNT(DISTINCT ...).",
+   "quiz": [
+    [
+     "What does the grain of a table mean?",
+     "What one row represents."
+    ],
+    [
+     "Can a primary key be NULL?",
+     "No. It must be unique and present."
+    ],
+    [
+     "What is a foreign key?",
+     "A column that refers to the primary key of another table."
+    ]
+   ],
+   "run": true,
+   "id": "sq01",
+   "output": "row_count | unique_orders | buyers\n10 | 10 | 5",
+   "solution_output": "row_count | unique_ids\n6 | 6",
+   "practices": [
+    {
+     "task": "Show all columns for the first 5 orders by order_id.",
+     "hint": "ORDER BY, then LIMIT.",
+     "solution": "SELECT * FROM orders ORDER BY order_id LIMIT 5;",
+     "output": "order_id | customer_id | city | product | category | qty | price | order_date\n1 | C1 | Nairobi | Rice 5kg | Food | 2 | 8.5 | 2026-01-05\n2 | C2 | Dar es Salaam | Phone | Electronics | 1 | 120.0 | 2026-01-09\n3 | C3 | Arusha | Cooking oil | Food | 3 | 4.0 | 2026-01-20\n4 | C1 | Nairobi | Headphones | Electronics | 2 | 15.0 | 2026-02-02\n5 | C4 | Kampala | Rice 5kg | Food | 5 | 8.5 | 2026-02-11"
+    },
+    {
+     "task": "Count how many rows the orders table has.",
+     "hint": "Use COUNT(*).",
+     "solution": "SELECT COUNT(*) AS order_count FROM orders;",
+     "output": "order_count\n10"
+    },
+    {
+     "task": "The manager asks how many different products were sold. Show the number.",
+     "hint": "COUNT(DISTINCT product).",
+     "solution": "SELECT COUNT(DISTINCT product) AS products FROM orders;",
+     "output": "products\n6"
+    }
+   ]
+  },
+  {
+   "title": "SELECT, aliases and expressions",
+   "level": 1,
+   "text": "## Pick columns\n**SELECT** says what you want. **FROM** says which table. A query never changes the stored data.\n```sql\nSELECT product, qty FROM orders LIMIT 3;\n```\n## All columns\n* means every column. Use it for a first look only. In real work, name the columns.\n```sql\nSELECT * FROM customers LIMIT 2;\n```\n## Calculate\nYou can do maths in SELECT.\n```sql\nSELECT product, qty * price AS total FROM orders LIMIT 3;   -- 17.0, 120.0, 12.0\n```\n## Rename with AS\nAn **alias** is a new name for a column in the result.\n```sql\nSELECT name AS customer_name FROM customers LIMIT 2;\n```\n## Join text\n|| joins pieces of text.\n```sql\nSELECT product || ' (' || category || ')' AS label FROM orders LIMIT 2;\n```\n## Remove repeats\n**DISTINCT** shows each value once.\n```sql\nSELECT DISTINCT category FROM orders;   -- Food, Electronics, Home\n```\n## Common mistakes\n- A missing comma makes SQL treat the next word as an alias.\n## Interview angle\nSELECT * reads more data than needed. In cloud databases that can cost money.",
+   "lang": "sql",
+   "code": "SELECT order_id,\n  product || ' in ' || city AS description,\n  qty * price AS revenue\nFROM orders\nLIMIT 5",
+   "task": "List each different city and category pair.",
+   "solution": "SELECT DISTINCT city, category\nFROM orders\nORDER BY city, category",
+   "hint": "DISTINCT applies to the whole selected row.",
+   "quiz": [
+    [
+     "Why avoid SELECT * in production?",
+     "It reads unneeded data and breaks when the table changes."
+    ],
+    [
+     "What does 7/2 return for integers in SQLite?",
+     "3, because the decimal part is dropped."
+    ],
+    [
+     "Does LIMIT without ORDER BY give predictable rows?",
+     "No. Row order is not guaranteed."
+    ]
+   ],
+   "run": true,
+   "id": "sq02",
+   "output": "order_id | description | revenue\n1 | Rice 5kg in Nairobi | 17.0\n2 | Phone in Dar es Salaam | 120.0\n3 | Cooking oil in Arusha | 12.0\n4 | Headphones in Nairobi | 30.0\n5 | Rice 5kg in Kampala | 42.5",
+   "solution_output": "city | category\nArusha | Food\nArusha | Home\nDar es Salaam | Electronics\nDar es Salaam | Home\nKampala | Food\nNairobi | Electronics\nNairobi | Food\nNairobi | Home",
+   "practices": [
+    {
+     "task": "Show name and segment for every customer, A to Z by name.",
+     "hint": "ORDER BY name.",
+     "solution": "SELECT name, segment FROM customers ORDER BY name;",
+     "output": "name | segment\nAsha | Retail\nBaraka | Wholesale\nJuma | Retail\nNeema | Retail\nOkello | Wholesale\nWanjiru | Retail"
+    },
+    {
+     "task": "Show order_id and the total (qty times price) as total, by order_id.",
+     "hint": "Use AS total.",
+     "solution": "SELECT order_id, qty * price AS total FROM orders ORDER BY order_id;",
+     "output": "order_id | total\n1 | 17.0\n2 | 120.0\n3 | 12.0\n4 | 30.0\n5 | 42.5\n6 | 35.0\n7 | 120.0\n8 | 36.0\n9 | 16.0\n10 | 35.0"
+    },
+    {
+     "task": "Finance wants each order's total with 16% tax, 2 decimals, as with_tax, by order_id.",
+     "hint": "ROUND(value, 2).",
+     "solution": "SELECT order_id, ROUND(qty * price * 1.16, 2) AS with_tax FROM orders ORDER BY order_id;",
+     "output": "order_id | with_tax\n1 | 19.72\n2 | 139.2\n3 | 13.92\n4 | 34.8\n5 | 49.3\n6 | 40.6\n7 | 139.2\n8 | 41.76\n9 | 18.56\n10 | 40.6"
+    }
+   ]
+  },
+  {
+   "title": "Filtering with WHERE, and NULL logic",
+   "level": 1,
+   "text": "## Keep some rows\n**WHERE** keeps only the rows that pass a test.\n```sql\nSELECT order_id, city FROM orders WHERE city = 'Nairobi';\n```\n## Compare\nUse =, <>, >, <, >= and <=. <> means \"not equal\".\n```sql\nSELECT product, price FROM orders WHERE price >= 35;\n```\n## More than one test\n**AND** needs both. **OR** needs one. Use brackets when you mix them.\n```sql\nSELECT order_id FROM orders WHERE (city = 'Arusha' OR city = 'Kampala') AND qty > 2;\n```\n## Lists and ranges\n**IN** matches a list. **BETWEEN** includes both ends.\n```sql\nSELECT product, qty FROM orders WHERE city IN ('Arusha', 'Kampala') AND qty BETWEEN 2 AND 4;\n```\n## Match text\n**LIKE** matches a pattern. % means any text.\n```sql\nSELECT DISTINCT product FROM orders WHERE product LIKE 'Rice%';   -- Rice 5kg\n```\n## Missing values\n**NULL** means unknown. Test it with IS NULL, never with = NULL.\n```sql\nSELECT COUNT(*) AS missing FROM orders WHERE price IS NULL;   -- 0\n```\n## Common mistakes\n- Forgetting quotes around text.\n- Writing = NULL. It finds nothing.\n## Interview angle\nAND is done before OR. Brackets make your meaning clear.",
+   "lang": "sql",
+   "code": "SELECT order_id, city, product, price\nFROM orders\nWHERE city IN ('Nairobi', 'Kampala')\n  AND (price > 30 OR category = 'Food')\nORDER BY order_id",
+   "task": "Show order_id and order_date for February 2026 orders using a half-open date range.",
+   "solution": "SELECT order_id, order_date\nFROM orders\nWHERE order_date >= '2026-02-01'\n  AND order_date < '2026-03-01'\nORDER BY order_id",
+   "hint": "Include the first day of February and exclude the first of March.",
+   "quiz": [
+    [
+     "How do you test for NULL?",
+     "With IS NULL or IS NOT NULL."
+    ],
+    [
+     "Which binds tighter, AND or OR?",
+     "AND."
+    ],
+    [
+     "What does COALESCE do?",
+     "Returns its first non-NULL argument."
+    ]
+   ],
+   "run": true,
+   "id": "sq03",
+   "output": "order_id | city | product | price\n1 | Nairobi | Rice 5kg | 8.5\n5 | Kampala | Rice 5kg | 8.5\n7 | Nairobi | Phone | 120.0\n9 | Kampala | Cooking oil | 4.0\n10 | Nairobi | Blender | 35.0",
+   "solution_output": "order_id | order_date\n4 | 2026-02-02\n5 | 2026-02-11\n6 | 2026-02-18",
+   "practices": [
+    {
+     "task": "Show order_id and product for orders in Kampala, by order_id.",
+     "hint": "WHERE city = 'Kampala'.",
+     "solution": "SELECT order_id, product FROM orders WHERE city = 'Kampala' ORDER BY order_id;",
+     "output": "order_id | product\n5 | Rice 5kg\n9 | Cooking oil"
+    },
+    {
+     "task": "Show Food orders with qty of 3 or more: order_id, product, qty, by order_id.",
+     "hint": "Two tests joined with AND.",
+     "solution": "SELECT order_id, product, qty FROM orders WHERE category = 'Food' AND qty >= 3 ORDER BY order_id;",
+     "output": "order_id | product | qty\n3 | Cooking oil | 3\n5 | Rice 5kg | 5\n9 | Cooking oil | 4"
+    },
+    {
+     "task": "Sales wants February 2026 orders worth over 30. Show order_id and total, by order_id.",
+     "hint": "order_date BETWEEN '2026-02-01' AND '2026-02-28'.",
+     "solution": "SELECT order_id, qty * price AS total FROM orders\nWHERE order_date BETWEEN '2026-02-01' AND '2026-02-28' AND qty * price > 30\nORDER BY order_id;",
+     "output": "order_id | total\n5 | 42.5\n6 | 35.0"
+    }
+   ]
+  },
+  {
+   "title": "Sorting, top-N and pagination",
+   "level": 1,
+   "text": "## ORDER BY\nRows in a table have no guaranteed order. ORDER BY is the only way to promise one.\n\n- ASC is the default, DESC reverses it.\n- You can sort by several columns: ORDER BY city, price DESC sorts by city, then by price within each city.\n- You may sort by an alias or an expression.\n\n## Ties\nIf two rows are equal on every sort column, their order is undefined and may change between runs. Add a unique column, such as order_id, as the last key. This makes results **deterministic**, which matters for reports, tests and pagination.\n\n## Top-N\nORDER BY plus LIMIT answers \"what are the biggest\": the five largest orders, the three latest sign-ups.\n\n## Pagination\nLIMIT 10 OFFSET 20 skips 20 rows and returns the next 10. It is simple, but large offsets are slow because the database still produces the skipped rows. **Keyset pagination** is faster: remember the last value seen and ask for rows after it.\n\n```\nWHERE order_id > 40\nORDER BY order_id\nLIMIT 10\n```\n\n## NULL position\nDatabases disagree on whether NULLs sort first or last. SQLite puts them first in ascending order. Many databases support NULLS LAST to say what you want.\n\n## Custom order\nA CASE expression can impose a business order, such as Electronics first, then Home, then the rest.\n\n## Common mistakes\n- Sorting text that holds numbers: '100' comes before '9'. Store numbers as numbers, or CAST first.\n- Assuming GROUP BY sorts the output. It may happen to, but never rely on it.\n\n## In real work\nSort only when a person or a next step needs the order. Sorting millions of rows costs time and memory.",
+   "lang": "sql",
+   "code": "SELECT order_id, product, qty * price AS revenue\nFROM orders\nORDER BY revenue DESC, order_id\nLIMIT 3",
+   "task": "Return the second page of orders (rows 4 to 6) ordered by order_id.",
+   "solution": "SELECT order_id, product\nFROM orders\nORDER BY order_id\nLIMIT 3 OFFSET 3",
+   "hint": "OFFSET skips rows.",
+   "quiz": [
+    [
+     "Why add a unique column to ORDER BY?",
+     "To break ties so results repeat exactly."
+    ],
+    [
+     "Why are large OFFSETs slow?",
+     "The skipped rows are still produced."
+    ],
+    [
+     "Does GROUP BY guarantee sorted output?",
+     "No."
+    ]
+   ],
+   "run": true,
+   "id": "sq04",
+   "output": "order_id | product | revenue\n2 | Phone | 120.0\n7 | Phone | 120.0\n5 | Rice 5kg | 42.5",
+   "solution_output": "order_id | product\n4 | Headphones\n5 | Rice 5kg\n6 | Blender"
+  },
+  {
+   "title": "CASE and conditional logic",
+   "level": 1,
+   "text": "## CASE is SQL's if-else\n```\nCASE WHEN condition THEN value\n     WHEN condition THEN value\n     ELSE value\nEND\n```\n\nConditions are checked from top to bottom and the first true one wins. Without ELSE, unmatched rows get NULL.\n\n## Where to use it\n- **Binning**: turn a number into bands, such as small, medium, large.\n- **Recoding**: map messy codes to clean labels.\n- **Conditional aggregation**: count or sum only some rows.\n- **Custom sorting** inside ORDER BY.\n\n## Conditional aggregation\nThis is the most useful pattern to master. SUM(CASE WHEN category='Food' THEN qty*price ELSE 0 END) totals food revenue, while other columns total other things in the same pass. It turns rows into columns (a pivot) in any database.\n\nBecause a comparison gives 1 or 0 in SQLite, SUM(price > 30) counts matching rows. That shortcut is not portable, so prefer CASE in shared code.\n\n## Rates\nAVG(CASE WHEN x THEN 1.0 ELSE 0 END) is the share of rows where x is true. Use it for conversion rates, error rates and churn rates.\n\n## Common mistakes\n- Overlapping conditions in the wrong order: testing price > 10 before price > 100 means the second never matches.\n- Forgetting END.\n- Mixing text and numbers in different branches, which confuses types.\n\n## Real work\nBusiness rules often live in CASE expressions. When the same rule appears in many queries, move it into a lookup table or a view so there is one definition to change.\n\n## Interview angle\n\"Show monthly revenue with one column per category\" is a classic. The answer is conditional aggregation with GROUP BY month.",
+   "lang": "sql",
+   "code": "SELECT order_id,\n  qty * price AS revenue,\n  CASE\n    WHEN qty * price >= 100 THEN 'large'\n    WHEN qty * price >= 30 THEN 'medium'\n    ELSE 'small'\n  END AS size\nFROM orders\nORDER BY order_id",
+   "task": "Per city, show total Food revenue and total Electronics revenue as two columns.",
+   "solution": "SELECT city,\n  SUM(CASE WHEN category = 'Food' THEN qty*price ELSE 0 END) AS food,\n  SUM(CASE WHEN category = 'Electronics' THEN qty*price ELSE 0 END) AS electronics\nFROM orders\nGROUP BY city\nORDER BY city",
+   "hint": "One SUM(CASE ...) per column.",
+   "quiz": [
+    [
+     "Which branch wins if two are true?",
+     "The first one listed."
+    ],
+    [
+     "What is the result with no match and no ELSE?",
+     "NULL."
+    ],
+    [
+     "How do you compute a rate with CASE?",
+     "Average 1.0 for true and 0 for false."
+    ]
+   ],
+   "run": true,
+   "id": "sq05",
+   "output": "order_id | revenue | size\n1 | 17.0 | small\n2 | 120.0 | large\n3 | 12.0 | small\n4 | 30.0 | medium\n5 | 42.5 | medium\n6 | 35.0 | medium\n7 | 120.0 | large\n8 | 36.0 | medium\n9 | 16.0 | small\n10 | 35.0 | medium",
+   "solution_output": "city | food | electronics\nArusha | 12.0 | 0\nDar es Salaam | 0 | 120.0\nKampala | 58.5 | 0\nNairobi | 17.0 | 150.0"
+  },
+  {
+   "title": "Aggregate functions",
+   "level": 1,
+   "text": "## Summarising many rows into one\n- COUNT(*) counts rows.\n- COUNT(column) counts non-NULL values in that column.\n- COUNT(DISTINCT column) counts different values.\n- SUM, AVG, MIN, MAX do what their names say.\n\n## NULL behaviour\nAggregates skip NULL. AVG of (10, NULL, 20) is 15, not 10. If a missing value really means zero, say so with COALESCE before averaging. This choice changes results, so decide it on purpose.\n\nSUM over no rows returns NULL, not 0. COALESCE(SUM(x), 0) is a common guard.\n\n## Weighted averages\nThe average price per unit sold is not AVG(price). That treats a one-unit order and a hundred-unit order equally. Use SUM(qty*price) / SUM(qty).\n\n## Averages of averages\nAveraging each city's average gives each city equal weight, whatever its size. Go back to the raw rows unless equal weight is what you want.\n\n## Spread\nAverages hide variation. Report minimum and maximum, and where your database offers them, median and percentiles. SQLite has no built-in MEDIAN by default; the window function chapter shows a way.\n\n## Text aggregation\nGROUP_CONCAT (STRING_AGG elsewhere) joins values into one string, useful for quick inspection.\n\n## Common mistakes\n- Mixing an aggregate with a plain column without GROUP BY. SQLite allows it and returns an arbitrary value; PostgreSQL rejects it.\n- Rounding before summing, which accumulates error. Round at the end.\n\n## Real work\nA quick profile of any numeric column is count, non-null count, distinct count, minimum, average and maximum. Run it before trusting the column.",
+   "lang": "sql",
+   "code": "SELECT COUNT(*) AS orders,\n  SUM(qty) AS units,\n  SUM(qty * price) AS revenue,\n  ROUND(AVG(price), 2) AS simple_avg_price,\n  ROUND(SUM(qty * price) / SUM(qty), 2) AS per_unit\nFROM orders",
+   "task": "Show the number of distinct products, cheapest price and dearest price.",
+   "solution": "SELECT COUNT(DISTINCT product) AS products,\n  MIN(price) AS cheapest,\n  MAX(price) AS dearest\nFROM orders",
+   "hint": "Three aggregates, no GROUP BY.",
+   "quiz": [
+    [
+     "How do COUNT(*) and COUNT(col) differ?",
+     "COUNT(col) skips NULL values."
+    ],
+    [
+     "How is a per-unit average price computed?",
+     "Total revenue divided by total quantity."
+    ],
+    [
+     "What does SUM return over zero rows?",
+     "NULL."
+    ]
+   ],
+   "run": true,
+   "id": "sq06",
+   "output": "orders | units | revenue | simple_avg_price | per_unit\n10 | 22 | 463.5 | 36.8 | 21.07",
+   "solution_output": "products | cheapest | dearest\n6 | 4.0 | 120.0"
+  },
+  {
+   "title": "GROUP BY and HAVING",
+   "level": 1,
+   "text": "## Split, apply, combine\nGROUP BY puts rows with the same value into one group and returns one row per group. Aggregates are calculated inside each group.\n\n## The rule\nEvery column in SELECT must be either in GROUP BY or inside an aggregate. Otherwise the database does not know which of many values to show.\n\n## Grouping by several columns\nGROUP BY city, category gives one row per combination that exists. Combinations with no rows do not appear. To show them as zero, build the full list first with a CROSS JOIN and left join the facts.\n\n## WHERE versus HAVING\n- **WHERE** removes rows before grouping.\n- **HAVING** removes groups after grouping.\n\nFilter as early as possible. WHERE city='Nairobi' is better than the same test in HAVING, because fewer rows are grouped.\n\n## Logical processing order\nThe database behaves as if it runs: FROM and JOIN, then WHERE, GROUP BY, HAVING, window functions, SELECT, DISTINCT, ORDER BY, LIMIT. This explains why WHERE cannot use an aggregate, and why ORDER BY can use a SELECT alias.\n\n## Grouping by expressions\nGROUP BY substr(order_date,1,7) groups by month. Many databases offer date_trunc for this.\n\n## Percent of total\nCombine grouping with a subquery or a window: revenue of the group divided by revenue of everything.\n\n## Common mistakes\n- Expecting empty groups to appear.\n- Grouping by a name that is not unique. Group by the id, and include the name too.\n\n## Interview angle\nExpect \"find customers with more than N orders\". It is GROUP BY customer with HAVING COUNT(*) > N.",
+   "lang": "sql",
+   "code": "SELECT category,\n  COUNT(*) AS orders,\n  SUM(qty * price) AS revenue\nFROM orders\nWHERE order_date >= '2026-02-01'\nGROUP BY category\nHAVING COUNT(*) >= 2\nORDER BY revenue DESC",
+   "task": "Show customer_id and order count for customers with at least 3 orders.",
+   "solution": "SELECT customer_id, COUNT(*) AS n\nFROM orders\nGROUP BY customer_id\nHAVING COUNT(*) >= 3\nORDER BY customer_id",
+   "hint": "Filter on the count with HAVING.",
+   "quiz": [
+    [
+     "Can WHERE use SUM()?",
+     "No. Use HAVING for aggregates."
+    ],
+    [
+     "Do empty combinations appear after GROUP BY?",
+     "No."
+    ],
+    [
+     "Which runs first, WHERE or GROUP BY?",
+     "WHERE."
+    ]
+   ],
+   "run": true,
+   "id": "sq07",
+   "output": "category | orders | revenue\nElectronics | 2 | 150.0\nHome | 3 | 106.0\nFood | 2 | 58.5",
+   "solution_output": "customer_id | n\nC1 | 3"
+  },
+  {
+   "title": "Inner joins",
+   "level": 2,
+   "text": "## Why join\nData is split into tables to avoid repetition. A join puts related columns back together.\n\n```\nSELECT ...\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\n```\n\nThe letters o and c are **table aliases**. Prefix columns with them so readers know the source.\n\n## How to think about it\nImagine every order paired with every customer, keeping only the pairs where the ON condition is true. Real databases use much faster methods, such as hash joins and merge joins, but the result is the same.\n\n## Relationship types\n- **One to one**: each row matches at most one row.\n- **Many to one**: many orders, one customer. Row count stays the same.\n- **One to many**: one customer, many orders. Customer rows repeat.\n- **Many to many**: rows multiply on both sides. Usually goes through a linking table.\n\n## Fan-out\nIf you join orders to a table with several rows per customer, each order repeats and SUM inflates. Always check the key is unique on the \"one\" side, or aggregate before joining.\n\n## Rows can disappear\nAn inner join drops orders whose customer is missing. Compare row counts before and after.\n\n## Join conditions\nYou can join on several columns, or on ranges, for example matching a date to the price valid at that time. Put the matching logic in ON.\n\n## Common mistakes\n- Forgetting ON produces a CROSS JOIN: every combination.\n- Joining on names rather than ids. Names repeat and have typos.\n\n## Real work\nWrite down the grain before and after each join. This one habit prevents most reporting errors.",
+   "lang": "sql",
+   "code": "SELECT o.order_id, c.name, c.segment,\n  o.qty * o.price AS revenue\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nORDER BY o.order_id\nLIMIT 6",
+   "task": "Show total revenue per customer name, highest first.",
+   "solution": "SELECT c.name, SUM(o.qty * o.price) AS revenue\nFROM orders o\nJOIN customers c ON c.customer_id = o.customer_id\nGROUP BY c.customer_id, c.name\nORDER BY revenue DESC",
+   "hint": "Join first, then group.",
+   "quiz": [
+    [
+     "What happens to unmatched rows in an inner join?",
+     "They are dropped."
+    ],
+    [
+     "What is fan-out?",
+     "Rows repeating after a join, which inflates totals."
+    ],
+    [
+     "What does a join with no condition produce?",
+     "Every combination of rows."
+    ]
+   ],
+   "run": true,
+   "id": "sq08",
+   "output": "order_id | name | segment | revenue\n1 | Asha | Retail | 17.0\n2 | Baraka | Wholesale | 120.0\n3 | Neema | Retail | 12.0\n4 | Asha | Retail | 30.0\n5 | Okello | Wholesale | 42.5\n6 | Baraka | Wholesale | 35.0",
+   "solution_output": "name | revenue\nBaraka | 155.0\nWanjiru | 120.0\nAsha | 82.0\nOkello | 58.5\nNeema | 48.0"
+  },
+  {
+   "title": "Outer joins, anti-joins and self joins",
+   "level": 2,
+   "text": "## LEFT JOIN\nKeeps every row of the left table. Where nothing matches on the right, its columns are NULL. RIGHT JOIN is the mirror image, and FULL OUTER JOIN keeps unmatched rows from both sides.\n\n## A classic trap\nA condition on the right table in WHERE removes the NULL rows and turns your LEFT JOIN into an inner join.\n\n```\nLEFT JOIN orders o ON o.customer_id = c.customer_id\n AND o.category = 'Food'     -- keeps all customers\nWHERE o.category = 'Food'    -- would drop customers with none\n```\n\nPut conditions about the optional table in ON.\n\n## Anti-join\n\"Which customers have never ordered?\" Left join and keep rows where the right key IS NULL, or use NOT EXISTS. These are clearer and safer than NOT IN, which fails when the list contains NULL.\n\n## Counting with outer joins\nUse COUNT(o.order_id), not COUNT(*). The latter counts the NULL-filled row as one order.\n\n## Self join\nA table joined to itself compares rows with each other: employees to their managers, or pairs of customers in the same segment. Give the two copies different aliases, and use a condition such as a.id < b.id to avoid listing each pair twice.\n\n## CROSS JOIN\nEvery combination. Useful to build a complete grid of months and categories, so that missing sales show as zero.\n\n## Real work\nChurn lists, unsold products and missing records in a data feed are all anti-joins. Reconciling two systems is often a FULL OUTER JOIN looking for NULLs on either side.",
+   "lang": "sql",
+   "code": "SELECT c.name, COUNT(o.order_id) AS food_orders\nFROM customers c\nLEFT JOIN orders o\n  ON o.customer_id = c.customer_id\n  AND o.category = 'Food'\nGROUP BY c.customer_id, c.name\nORDER BY food_orders DESC, c.name",
+   "task": "List pairs of customer names in the Wholesale segment, each pair once.",
+   "solution": "SELECT a.name AS first, b.name AS second\nFROM customers a\nJOIN customers b\n  ON a.segment = b.segment AND a.customer_id < b.customer_id\nWHERE a.segment = 'Wholesale' ",
+   "hint": "Self join with a.customer_id < b.customer_id.",
+   "quiz": [
+    [
+     "Where do you filter the optional table of a LEFT JOIN?",
+     "In the ON clause."
+    ],
+    [
+     "What is an anti-join?",
+     "Rows in one table with no match in another."
+    ],
+    [
+     "Why COUNT(o.order_id) after a LEFT JOIN?",
+     "So unmatched rows count as zero."
+    ]
+   ],
+   "run": true,
+   "id": "sq09",
+   "output": "name | food_orders\nOkello | 2\nAsha | 1\nNeema | 1\nBaraka | 0\nJuma | 0\nWanjiru | 0",
+   "solution_output": "first | second\nBaraka | Okello"
+  },
+  {
+   "title": "Set operations",
+   "level": 2,
+   "text": "## Stacking results\nJoins combine tables side by side. Set operations combine them top to bottom.\n\n- **UNION** returns rows from both queries and removes duplicates.\n- **UNION ALL** returns all rows, duplicates included.\n- **INTERSECT** returns rows present in both.\n- **EXCEPT** (MINUS in Oracle) returns rows in the first but not the second.\n\n## Rules\nBoth queries need the same number of columns with compatible types. Columns match by position, not by name. Names come from the first query. ORDER BY goes once, at the end.\n\n## UNION or UNION ALL\nUNION must find duplicates, which costs a sort or a hash. If you know there are none, or you want to keep them, use UNION ALL. Choosing UNION by habit can silently delete real repeated transactions.\n\n## Uses\n- Appending monthly tables with the same layout.\n- Building a label column: each branch adds a constant such as 'online' AS channel.\n- Comparing two versions of a table. A EXCEPT B and B EXCEPT A should both be empty if they match.\n- Adding a total row under a breakdown.\n\n## NULL\nUnlike in WHERE, set operations treat two NULLs as the same value when removing duplicates or intersecting.\n\n## Common mistakes\n- Columns in a different order in the two queries. The database will not complain if types are compatible, and your data lands in the wrong column.\n- Expecting order to be preserved without ORDER BY.\n\n## Interview angle\n\"Customers who bought Food but never Electronics\" is neatly solved with EXCEPT, and also with NOT EXISTS. Knowing both shows range.",
+   "lang": "sql",
+   "code": "SELECT customer_id FROM orders WHERE category = 'Food'\nEXCEPT\nSELECT customer_id FROM orders WHERE category = 'Electronics'\nORDER BY customer_id",
+   "task": "List customers who bought both Home and Electronics.",
+   "solution": "SELECT customer_id FROM orders WHERE category = 'Home'\nINTERSECT\nSELECT customer_id FROM orders WHERE category = 'Electronics'\nORDER BY customer_id",
+   "hint": "INTERSECT keeps rows found in both.",
+   "quiz": [
+    [
+     "How do UNION and UNION ALL differ?",
+     "UNION removes duplicates."
+    ],
+    [
+     "Are columns matched by name?",
+     "No, by position."
+    ],
+    [
+     "Where does ORDER BY go?",
+     "Once, after the last query."
+    ]
+   ],
+   "run": true,
+   "id": "sq10",
+   "output": "customer_id\nC3\nC4",
+   "solution_output": "customer_id\nC1\nC2"
+  },
+  {
+   "title": "Subqueries",
+   "level": 2,
+   "text": "## A query inside a query\n- **Scalar** subquery returns one value and can be used anywhere a value can.\n- **List** subquery returns one column, used with IN.\n- **Table** subquery returns a table, used in FROM with an alias.\n\n## Correlated subqueries\nA subquery that refers to the outer row is **correlated**. In logic it runs once for each outer row.\n\n```\nWHERE price > (SELECT AVG(price) FROM orders x\n               WHERE x.category = o.category)\n```\n\nThis compares each order with the average of its own category. Optimisers often rewrite it, but on large data a join to a grouped table or a window function is usually clearer and faster.\n\n## EXISTS\nEXISTS (subquery) is true if the subquery returns any row. It can stop at the first match and does not repeat outer rows, unlike a join. NOT EXISTS is the safe way to write \"has no\".\n\n## IN versus EXISTS versus JOIN\n- IN reads well for a short list.\n- EXISTS suits \"is there any related row\".\n- JOIN is needed when you want columns from the other table.\n\n## NOT IN warning\nIf the subquery returns even one NULL, NOT IN returns nothing. Filter NULLs out or use NOT EXISTS.\n\n## Common mistakes\n- A scalar subquery that returns several rows. Most databases raise an error; SQLite silently takes the first.\n- Deep nesting that nobody can read. Use CTEs.\n\n## Real work\nSubqueries are good for \"compare to the overall figure\", such as each category's share of total revenue.",
+   "lang": "sql",
+   "code": "SELECT o.order_id, o.category, o.price\nFROM orders o\nWHERE o.price > (\n  SELECT AVG(x.price) FROM orders x\n  WHERE x.category = o.category\n)\nORDER BY o.order_id",
+   "task": "Show each category and its percentage of total revenue, rounded to 1 decimal.",
+   "solution": "SELECT category,\n  ROUND(100.0 * SUM(qty*price) / (SELECT SUM(qty*price) FROM orders), 1) AS pct\nFROM orders\nGROUP BY category\nORDER BY pct DESC",
+   "hint": "Divide by a scalar subquery, multiplying by 100.0.",
+   "quiz": [
+    [
+     "What makes a subquery correlated?",
+     "It refers to columns of the outer query."
+    ],
+    [
+     "What does EXISTS return?",
+     "True if at least one row is found."
+    ],
+    [
+     "What breaks NOT IN?",
+     "A NULL in the subquery result."
+    ]
+   ],
+   "run": true,
+   "id": "sq11",
+   "output": "order_id | category | price\n1 | Food | 8.5\n2 | Electronics | 120.0\n5 | Food | 8.5\n6 | Home | 35.0\n7 | Electronics | 120.0\n10 | Home | 35.0",
+   "solution_output": "category | pct\nElectronics | 58.3\nHome | 22.9\nFood | 18.9"
+  },
+  {
+   "title": "Common table expressions and recursion",
+   "level": 2,
+   "text": "## Naming steps\nA CTE names an intermediate result for one statement.\n\n```\nWITH totals AS (SELECT ...),\n     ranked AS (SELECT ... FROM totals)\nSELECT ... FROM ranked\n```\n\nEach step can use the ones before it. A long nested query becomes a readable pipeline: clean, aggregate, compare, present.\n\n## CTE, view or temporary table\n- A **CTE** lives only inside one statement.\n- A **view** is a saved query that others can reuse.\n- A **temporary table** stores results physically for the session, useful when a heavy step is reused many times.\n\nWhether a CTE is computed once or inlined depends on the database, so do not assume it caches.\n\n## Recursive CTEs\nThey generate sequences and walk hierarchies.\n\n```\nWITH RECURSIVE n(i) AS (\n  SELECT 1\n  UNION ALL\n  SELECT i + 1 FROM n WHERE i < 5\n)\n```\n\nThe first part is the **anchor**. The second refers to the CTE itself and runs until it returns no rows. Always have a stopping condition.\n\n## Uses\n- A calendar of months or days, so gaps in data appear as zero.\n- Organisation charts, category trees, bills of materials.\n\n## Debugging\nTo inspect a step, change the final SELECT to read from that CTE. This is far easier than untangling nested subqueries.\n\n## Common mistakes\n- Forgetting the comma between CTEs, or writing WITH twice.\n- Recursion with no end.\n\n## Interview angle\nInterviewers like to see a problem broken into named steps. Talk through each CTE and its grain.",
+   "lang": "sql",
+   "code": "WITH RECURSIVE months(m) AS (\n  SELECT '2026-01-01'\n  UNION ALL\n  SELECT date(m, '+1 month') FROM months\n  WHERE m < '2026-04-01'\n)\nSELECT substr(m, 1, 7) AS month,\n  COALESCE(SUM(o.qty * o.price), 0) AS revenue\nFROM months\nLEFT JOIN orders o ON substr(o.order_date, 1, 7) = substr(m, 1, 7)\nGROUP BY m\nORDER BY m",
+   "task": "With a CTE of revenue per customer, show customers above the average customer revenue.",
+   "solution": "WITH t AS (\n  SELECT customer_id, SUM(qty*price) AS revenue\n  FROM orders GROUP BY customer_id\n)\nSELECT customer_id, revenue FROM t\nWHERE revenue > (SELECT AVG(revenue) FROM t)\nORDER BY revenue DESC",
+   "hint": "Build the totals first, then compare with AVG from the same CTE.",
+   "quiz": [
+    [
+     "How long does a CTE exist?",
+     "For one statement."
+    ],
+    [
+     "What are the two parts of a recursive CTE?",
+     "The anchor and the recursive step."
+    ],
+    [
+     "Why build a calendar table?",
+     "So periods with no data still appear."
+    ]
+   ],
+   "run": true,
+   "id": "sq12",
+   "output": "month | revenue\n2026-01 | 149.0\n2026-02 | 107.5\n2026-03 | 207.0\n2026-04 | 0",
+   "solution_output": "customer_id | revenue\nC2 | 155.0\nC5 | 120.0"
+  },
+  {
+   "title": "Window functions for ranking",
+   "level": 2,
+   "text": "## Calculate without collapsing\nGROUP BY returns one row per group. A window function keeps every row and adds a calculation across related rows.\n\n```\nfunction() OVER (PARTITION BY ... ORDER BY ...)\n```\n\n- **PARTITION BY** splits rows into independent groups.\n- **ORDER BY** sets the order inside each group.\n\n## Ranking functions\nFor scores 90, 90, 80:\n- ROW_NUMBER gives 1, 2, 3. Ties are broken arbitrarily unless you add a tie-breaker.\n- RANK gives 1, 1, 3. It leaves a gap.\n- DENSE_RANK gives 1, 1, 2. No gap.\n- NTILE(4) splits rows into four nearly equal buckets.\n\n## Top N per group\nThis is the most common use. Number the rows in a CTE, then filter. Windows are evaluated after WHERE, so you cannot filter on them directly.\n\n## Deduplication\nKeep the latest record per key: ROW_NUMBER partitioned by the key, ordered by timestamp descending, keep number 1. This is a daily task in data cleaning.\n\n## Aggregates as windows\nSUM(x) OVER (PARTITION BY city) puts each city's total beside every row, which makes share-of-group easy.\n\n## Median\nNumber the rows in order and count them, then average the middle one or two. The task in later practice is a good exercise.\n\n## Performance\nWindows usually require sorting by the partition and order keys. On big data, partition by something with many values so work spreads out.\n\n## Interview angle\nBe able to explain RANK versus DENSE_RANK versus ROW_NUMBER without hesitation.",
+   "lang": "sql",
+   "code": "SELECT city, order_id, qty * price AS revenue,\n  ROW_NUMBER() OVER (\n    PARTITION BY city\n    ORDER BY qty * price DESC, order_id\n  ) AS place,\n  SUM(qty * price) OVER (PARTITION BY city) AS city_total\nFROM orders\nORDER BY city, place",
+   "task": "Keep only each customer's most recent order: customer_id, order_id, order_date.",
+   "solution": "WITH r AS (\n  SELECT customer_id, order_id, order_date,\n    ROW_NUMBER() OVER (PARTITION BY customer_id ORDER BY order_date DESC) AS n\n  FROM orders\n)\nSELECT customer_id, order_id, order_date FROM r\nWHERE n = 1 ORDER BY customer_id",
+   "hint": "Number rows newest first, keep number 1.",
+   "quiz": [
+    [
+     "How does RANK treat ties?",
+     "Same rank, then a gap."
+    ],
+    [
+     "Why wrap a window in a CTE before filtering?",
+     "Windows are computed after WHERE."
+    ],
+    [
+     "What does PARTITION BY do?",
+     "Restarts the calculation for each group."
+    ]
+   ],
+   "run": true,
+   "id": "sq13",
+   "output": "city | order_id | revenue | place | city_total\nArusha | 8 | 36.0 | 1 | 48.0\nArusha | 3 | 12.0 | 2 | 48.0\nDar es Salaam | 2 | 120.0 | 1 | 155.0\nDar es Salaam | 6 | 35.0 | 2 | 155.0\nKampala | 5 | 42.5 | 1 | 58.5\nKampala | 9 | 16.0 | 2 | 58.5\nNairobi | 7 | 120.0 | 1 | 202.0\nNairobi | 10 | 35.0 | 2 | 202.0\nNairobi | 4 | 30.0 | 3 | 202.0\nNairobi | 1 | 17.0 | 4 | 202.0",
+   "solution_output": "customer_id | order_id | order_date\nC1 | 10 | 2026-03-28\nC2 | 6 | 2026-02-18\nC3 | 8 | 2026-03-07\nC4 | 9 | 2026-03-15\nC5 | 7 | 2026-03-03"
+  },
+  {
+   "title": "Running totals, moving averages, LAG and LEAD",
+   "level": 3,
+   "text": "## Frames\nA **frame** is the slice of the partition a window function looks at, relative to the current row.\n\n```\nSUM(x) OVER (ORDER BY d\n  ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW)\n```\n\n- Running total: from the start to the current row.\n- Moving average of 3: ROWS BETWEEN 2 PRECEDING AND CURRENT ROW.\n\n## The default frame\nWith ORDER BY and no frame written, the default is RANGE from the start to the current row. RANGE treats tied values as one block, so tied rows show the same running total. Write ROWS when you mean row by row.\n\n## LAG and LEAD\nLAG(x) reads x from the previous row, LEAD(x) from the next. They power period-over-period change:\n\n```\n100.0 * (rev - LAG(rev) OVER (ORDER BY month))\n  / LAG(rev) OVER (ORDER BY month)\n```\n\nThe first row has no previous value, so the result is NULL.\n\n## Gaps\n\"3 rows preceding\" means three rows, not three months. If a month is missing, the average is wrong. Join to a calendar first.\n\n## Sessions and streaks\nUse LAG to find where the gap from the previous event is large, mark those rows with 1, then take a running sum of the marks. Each block gets its own number. This \"gaps and islands\" method is used for web sessions and login streaks.\n\n## FIRST_VALUE\nReturns the first value of the frame, for example each customer's first product.\n\n## Real work\nFinance, product and operations reports are full of growth rates and rolling averages. Always aggregate to the reporting period first, then apply the window.",
+   "lang": "sql",
+   "code": "WITH m AS (\n  SELECT substr(order_date, 1, 7) AS month,\n    SUM(qty * price) AS revenue\n  FROM orders\n  GROUP BY 1\n)\nSELECT month, revenue,\n  revenue - LAG(revenue) OVER (ORDER BY month) AS change,\n  SUM(revenue) OVER (ORDER BY month) AS running\nFROM m\nORDER BY month",
+   "task": "For each customer order, show days since that customer's previous order.",
+   "solution": "SELECT customer_id, order_date,\n  julianday(order_date) - julianday(\n    LAG(order_date) OVER (PARTITION BY customer_id ORDER BY order_date)\n  ) AS days_since\nFROM orders\nORDER BY customer_id, order_date",
+   "hint": "LAG within each customer, then julianday differences.",
+   "quiz": [
+    [
+     "What does LAG return on the first row?",
+     "NULL unless a default is given."
+    ],
+    [
+     "How do ROWS and RANGE differ with ties?",
+     "RANGE includes all tied rows together."
+    ],
+    [
+     "Why use a calendar before a moving average?",
+     "Missing periods would otherwise be skipped."
+    ]
+   ],
+   "run": true,
+   "id": "sq14",
+   "output": "month | revenue | change | running\n2026-01 | 149.0 | NULL | 149.0\n2026-02 | 107.5 | -41.5 | 256.5\n2026-03 | 207.0 | 99.5 | 463.5",
+   "solution_output": "customer_id | order_date | days_since\nC1 | 2026-01-05 | NULL\nC1 | 2026-02-02 | 28.0\nC1 | 2026-03-28 | 54.0\nC2 | 2026-01-09 | NULL\nC2 | 2026-02-18 | 40.0\nC3 | 2026-01-20 | NULL\nC3 | 2026-03-07 | 46.0\nC4 | 2026-02-11 | NULL\nC4 | 2026-03-15 | 32.0\nC5 | 2026-03-03 | NULL"
+  },
+  {
+   "title": "Dates and text functions",
+   "level": 2,
+   "text": "## Dates\nDate handling differs between databases more than any other part of SQL. The ideas are the same:\n- **Extract** a part: year, month, weekday.\n- **Truncate** to a period: date_trunc in PostgreSQL, strftime in SQLite.\n- **Add** an interval.\n- **Difference** between two dates.\n\nIn SQLite: strftime('%Y-%m', d), date(d, '+7 day'), julianday(b) - julianday(a).\n\n## Time zones\nStore timestamps in UTC and convert when displaying. A sale at 01:00 in Nairobi happened the previous day in UTC, which can move it into another report.\n\n## Text\n- LOWER, UPPER change case.\n- TRIM, LTRIM, RTRIM remove spaces.\n- LENGTH counts characters.\n- substr(s, start, length) cuts a piece; positions start at 1.\n- REPLACE(s, old, new) substitutes.\n- instr(s, x) finds a position (other databases use POSITION or STRPOS).\n- || joins strings.\n\n## Pattern matching\nLIKE is simple and portable. Regular expressions are more powerful, but support and syntax vary.\n\n## Casting\nCAST(x AS INTEGER) converts types. Bad text may become 0 or raise an error depending on the database, so check for bad values first.\n\n## Common mistakes\n- Comparing dates stored in formats such as DD/MM/YYYY as text. They sort wrongly. Convert to YYYY-MM-DD.\n- Applying functions to indexed columns in WHERE, which can stop index use.\n\n## Real work\nCohort analysis groups customers by the month of their first order, then follows them. It needs exactly these tools: truncation and date differences.",
+   "lang": "sql",
+   "code": "SELECT order_id,\n  strftime('%m', order_date) AS month_no,\n  date(order_date, '+14 day') AS due_date,\n  UPPER(substr(city, 1, 3)) AS city_code\nFROM orders\nORDER BY order_id\nLIMIT 5",
+   "task": "Show each customer's first order month (their cohort).",
+   "solution": "SELECT customer_id,\n  strftime('%Y-%m', MIN(order_date)) AS cohort\nFROM orders\nGROUP BY customer_id\nORDER BY customer_id",
+   "hint": "Take MIN of the date, then format it.",
+   "quiz": [
+    [
+     "Why store timestamps in UTC?",
+     "To have one consistent reference across time zones."
+    ],
+    [
+     "Where does substr counting start?",
+     "At 1."
+    ],
+    [
+     "What is a cohort?",
+     "A group defined by a shared starting period."
+    ]
+   ],
+   "run": true,
+   "id": "sq15",
+   "output": "order_id | month_no | due_date | city_code\n1 | 01 | 2026-01-19 | NAI\n2 | 01 | 2026-01-23 | DAR\n3 | 01 | 2026-02-03 | ARU\n4 | 02 | 2026-02-16 | NAI\n5 | 02 | 2026-02-25 | KAM",
+   "solution_output": "customer_id | cohort\nC1 | 2026-01\nC2 | 2026-01\nC3 | 2026-01\nC4 | 2026-02\nC5 | 2026-03"
+  },
+  {
+   "title": "Cleaning data with SQL",
+   "level": 2,
+   "text": "## Profile first\nFor each column ask: how many rows, how many NULL, how many distinct, what are the extremes? Look at the most frequent values too. Unexpected spellings show up at once.\n\n## Standardise\nLOWER(TRIM(x)) removes the most common differences. A CASE or a mapping table turns variants such as 'Dar', 'DSM' and 'Dar es Salaam' into one value. A mapping table is better: it is visible, editable and reusable.\n\n## Deduplicate\nFind duplicates with GROUP BY on the business key and HAVING COUNT(*) > 1. Remove them in a query with ROW_NUMBER, keeping the newest or most complete row. Decide the rule before deleting anything.\n\n## Missing values\n- Leave as NULL when unknown.\n- COALESCE to a default when the default is true in the business.\n- NULLIF to turn sentinel values such as '' or -1 back into NULL.\n\n## Validate\nWrite queries that return only bad rows: negative quantities, dates in the future, orders with no matching customer. An empty result means the check passed. Schedule these as tests.\n\n## Outliers\nFlag rather than delete. A very large order may be a typing error or your best customer.\n\n## Keep raw data\nNever overwrite the source. Build cleaned views or tables from it, so every change can be explained and repeated.\n\n## Constraints\nThe best cleaning happens at entry: NOT NULL, UNIQUE, CHECK and foreign keys stop bad rows from being written.\n\n## Interview angle\n\"How would you find and remove duplicates?\" Answer with the key, the tie rule, ROW_NUMBER, and verification of row counts before and after.",
+   "lang": "sql",
+   "code": "WITH raw(name, city) AS (\n  VALUES (' asha ', 'nairobi'), ('ASHA', 'Nairobi '),\n         ('Juma', ''), ('Neema', 'ARUSHA')\n)\nSELECT DISTINCT\n  LOWER(TRIM(name)) AS name,\n  NULLIF(LOWER(TRIM(city)), '') AS city\nFROM raw\nORDER BY name",
+   "task": "Write a check that lists orders with no matching customer or a quantity below 1; show the count of bad rows.",
+   "solution": "SELECT COUNT(*) AS bad_rows\nFROM orders o\nLEFT JOIN customers c ON c.customer_id = o.customer_id\nWHERE c.customer_id IS NULL OR o.qty < 1",
+   "hint": "An anti-join plus a range condition.",
+   "quiz": [
+    [
+     "Why keep raw data unchanged?",
+     "So cleaning can be checked and repeated."
+    ],
+    [
+     "What does NULLIF(x, empty string) do?",
+     "Turns empty strings into NULL."
+    ],
+    [
+     "Should outliers be deleted automatically?",
+     "No. Flag and investigate them."
+    ]
+   ],
+   "run": true,
+   "id": "sq16",
+   "output": "name | city\nasha | nairobi\njuma | NULL\nneema | arusha",
+   "solution_output": "bad_rows\n0"
+  },
+  {
+   "title": "Data modelling, indexes and performance",
+   "level": 3,
+   "text": "## Modelling for analysis\nOperational databases are normalised to keep writes correct. Analytical warehouses often use a **star schema**:\n- A **fact table** holds events and measures, such as orders.\n- **Dimension tables** describe them: customer, product, date.\n\nThis keeps queries short and fast to reason about. A **slowly changing dimension** keeps history, for example the city a customer lived in at the time of each order.\n\n## Indexes\nAn index is a sorted structure that lets the database find rows without reading the whole table. It speeds up filters and joins, and slows down writes and uses space. In a composite index the column order matters: an index on (city, order_date) helps filters on city, or city and date, much more than on date alone.\n\n## Reading a plan\nEXPLAIN shows how the database intends to run a query. Look for full scans of large tables, unexpected join methods and large sorts. In SQLite it is EXPLAIN QUERY PLAN.\n\n## Faster queries\n- Select only needed columns.\n- Filter early.\n- Avoid functions on filtered columns.\n- Aggregate before joining when possible.\n- Use UNION ALL when duplicates are fine.\n\n## Warehouses\nColumnar warehouses read only the columns you use and skip partitions that your filter excludes. There, partitioning and column choice matter more than indexes.\n\n## Transactions\nA transaction makes several changes succeed or fail together. ACID means atomicity, consistency, isolation and durability.\n\n## Real work\nMeasure before optimising. Change one thing and compare timings on realistic data volumes.",
+   "lang": "sql",
+   "code": "WITH dim_customer AS (\n  SELECT customer_id, segment FROM customers\n),\nfact AS (\n  SELECT customer_id, qty * price AS amount\n  FROM orders\n)\nSELECT d.segment, COUNT(*) AS lines, SUM(f.amount) AS revenue\nFROM fact f\nJOIN dim_customer d ON d.customer_id = f.customer_id\nGROUP BY d.segment\nORDER BY revenue DESC",
+   "task": "Aggregate orders per customer in a CTE first, then join and total by segment.",
+   "solution": "WITH per_customer AS (\n  SELECT customer_id, SUM(qty*price) AS revenue\n  FROM orders GROUP BY customer_id\n)\nSELECT c.segment, SUM(p.revenue) AS revenue\nFROM per_customer p\nJOIN customers c ON c.customer_id = p.customer_id\nGROUP BY c.segment\nORDER BY revenue DESC",
+   "hint": "Reduce rows before the join.",
+   "quiz": [
+    [
+     "What is a fact table?",
+     "A table of events with their measures."
+    ],
+    [
+     "What is the cost of an index?",
+     "Slower writes and extra storage."
+    ],
+    [
+     "What does EXPLAIN show?",
+     "The plan the database will use."
+    ]
+   ],
+   "run": true,
+   "id": "sq17",
+   "output": "segment | lines | revenue\nRetail | 6 | 250.0\nWholesale | 4 | 213.5",
+   "solution_output": "segment | revenue\nRetail | 250.0\nWholesale | 213.5"
+  }
+ ]
+}
