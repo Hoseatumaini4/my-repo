@@ -3,7 +3,7 @@ const CACHE = 'lab-v1';
 const CDN = ['cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com',
   'cdn.jsdelivr.net', 'webr.r-wasm.org', 'repo.r-wasm.org'];
 const BOOKS = ['sql', 'python', 'r', 'spark', 'hadoop', 'cloud', 'apps', 'ml'].map(b => `books/${b}.json`);
-const SHELL = ['/', 'runner.js', 'app.js', 'play.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'books/index.json', ...BOOKS,
+const SHELL = ['/', 'runner.js', 'app.js', 'play.js', 'road.js', 'app.css', 'manifest.webmanifest', 'icon-192.png', 'books/index.json', ...BOOKS,
   'https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-asm.js'];
 
 self.addEventListener('install', e => {

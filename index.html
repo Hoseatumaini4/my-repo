@@ -14,6 +14,7 @@
 <div class="card hero"><div><span class="note">Continue where you left off</span><h2 id="resume-title"></h2><div class="note" id="h-week"></div></div><button id="resume" class="pri">Continue</button></div>
 <h2>Books</h2><div id="h-books" class="grid"></div>
 <h2>Extra practice</h2><div id="h-extra" class="grid"></div>
+<h2>Your roadmap and books</h2><section id="h-road"></section>
 <div class="row note">Signed in as <span id="who"></span><button id="out-btn">Sign out</button></div>
 </div>
 <div id="v-learn" hidden><main>
@@ -21,7 +22,7 @@
 <div class="work">
 <section>
 <h2 id="title"></h2><div class="note" id="meta"></div>
-<details id="ld" open><summary>1. Study the idea</summary><div id="mydata" class="cell" hidden><div class="row"><b>Your data</b><label class="btn" for="md-import">Import a file</label><input id="md-import" type="file" accept=".csv,.tsv,.txt,.json" multiple class="sr"><select id="md-file" aria-label="Which file to use"></select></div><div id="md-hint" class="note"></div><div id="md-note" class="bad" role="alert"></div></div><div id="lesson" class="lesson"></div></details>
+<details id="ld" open><summary>1. Study the idea</summary><div id="mydata" class="cell" hidden><div class="row"><b>Your data</b><label class="btn" for="md-import">Import a file</label><input id="md-import" type="file" accept=".csv,.tsv,.txt,.json" multiple class="sr"><select id="md-file" aria-label="Which file to use"></select></div><div id="md-hint" class="note"></div><div id="md-note" class="bad" role="alert"></div></div><details id="course-books"></details><div id="lesson" class="lesson"></div></details>
 <h2 style="font-size:15px;margin-top:14px">2. Write the code</h2>
 <div id="parts" class="row" hidden></div>
 <p id="task"></p>
@@ -80,6 +81,7 @@ const $=id=>document.getElementById(id);
 </script>
 <script src="app.js"></script>
 <script src="play.js"></script>
+<script src="road.js"></script>
 <script>
 const TR=['Python','R','SQL','Hadoop','Spark','Cloud','Projects'];
 const WHERE={Python:'Run it in Jupyter or Google Colab, then compare with the expected output.',R:'Run it in RStudio or Posit Cloud (needs dplyr, tidyr), then compare.',SQL:'Runs right here in SQLite. Other databases differ slightly.',Hadoop:'',Spark:'Run it in Colab after pip install pyspark, then compare.',Cloud:'Practise locally first; no cloud account is connected to this page.',Projects:'Build it in your own notebook and paste your plan or code here.'};
@@ -151,7 +153,7 @@ function open(e){
  $('where').textContent=kind==='sql'?'Runs right here in SQLite.':kind?'Runs right here in your browser. The first run downloads '+(kind==='r'?'R':'Python')+', so it needs a connection.':'This one needs a real machine or service. Run it in the work environment (see the Job tab).';
  if(e.book){view();$('data').textContent=isSql?D.sqlset:'Each example includes its own data.'}
  $('mark').textContent=prog[e.id]?.done?'Mark as not done':'Mark as done';
- drawChat();nav();if(window.myData)myData();if(page==='learn')store.set('lab_last',e.id);
+ drawChat();nav();if(window.myData)myData();if(window.roadHere)roadHere(e.track);if(page==='learn')store.set('lab_last',e.id);
 }
 function setDone(v){prog[cur.id]={...prog[cur.id],[field()]:$('code').value,done:v,doneAt:v?prog[cur.id]?.doneAt||today():null};persist(cur.id);$('mark').textContent=v?'Mark as not done':'Mark as done';parts(cur);nav()}
 function table(r){const w=el('div',null,'tw'),t=el('table'),h=el('tr');r.columns.forEach(c=>h.append(el('th',c)));t.append(h);r.values.slice(0,100).forEach(v=>{const tr=el('tr');v.forEach(x=>tr.append(el('td',x===null?'NULL':x)));t.append(tr)});w.append(t);return w}
@@ -231,7 +233,7 @@ const practiceName=e=>e.id+'_practice.'+(e.book?{python:'py',r:'R',sql:'sql',tex
 const practice=e=>(e.track==='SQL'||e.lang==='sql'?D.sqlset:e.setup)+'\n'+$('code').value+'\n';
 $('dl').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([practice(cur)]));a.download=practiceName(cur);a.click()};
 $('again').onclick=()=>{$('code').value='';edited();$('out').replaceChildren();$('code').focus()};
-wirePlayground();
+wirePlayground();roadHome();
 $('course').onchange=()=>openCourse(courses().find(c=>c.key===$('course').value));
 wire();
 if(session)start();else $('login').hidden=false;
