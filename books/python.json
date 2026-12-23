@@ -535,7 +535,7 @@
   {
    "title": "Cleaning data with pandas",
    "level": 2,
-   "text": "## Most of the job\nReal data has missing values, duplicates, wrong types, inconsistent spellings and impossible values.\n\n## Missing values\n- df.isna().sum() counts them per column.\n- dropna removes rows; choose columns with subset.\n- fillna fills with a constant, median or previous value (ffill).\n\nFirst ask why values are missing. If missing salary is more common for one group, dropping rows biases results. Adding a flag column such as age_missing keeps that information.\n\n## Duplicates\ndf.duplicated(subset=[\"id\"]) finds them; drop_duplicates(keep=\"last\") removes them. Decide which copy is correct.\n\n## Text\nThe .str accessor: strip, lower, title, replace, contains, split. Use map or replace with a dictionary to merge variants such as \"DSM\" and \"Dar es Salaam\". astype(\"category\") saves memory for repeated labels.\n\n## Types\npd.to_numeric and pd.to_datetime with errors=\"coerce\", then count the new missing values.\n\n## Invalid values\nWrite rules: age between 0 and 120, qty above 0. Use where or loc to set failures to missing.\n\n## Make it repeatable\nPut the steps in a function that takes raw data and returns clean data. Never edit the raw file by hand. Add assert statements such as assert df.id.is_unique so problems stop the pipeline.\n\n## Leakage warning\nFor modelling, compute fill values from training data only.\n\n## Interview angle\n\"How do you handle missing data?\" A good answer mentions why it is missing, several methods, and checking the effect on results.",
+   "text": "## Real data is messy\nExpect missing values, repeats, wrong types and spelling differences. Cleaning is most of the job.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"Arusha\", None]})\nprint(df.isna().sum())   # city 1\n```\n## Missing values\n**dropna** removes rows. **fillna** puts a value in the gap. Ask why it is missing first.\n```python\nimport pandas as pd\ns = pd.Series([10, None, 30])\nprint(s.fillna(s.median()).tolist())   # [10.0, 20.0, 30.0]\n```\n## Repeated rows\nA **duplicate** is the same record twice.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"id\": [1, 1, 2]})\nprint(df.drop_duplicates(subset=[\"id\"]).id.tolist())   # [1, 2]\n```\n## Clean text\nUse .str to work on a whole text column.\n```python\nimport pandas as pd\ns = pd.Series([\"  dsm\", \"DSM \"])\nprint(s.str.strip().str.upper().unique())   # one value: DSM\n```\n## Bad types\nerrors=\"coerce\" turns bad text into missing. Then count it.\n```python\nimport pandas as pd\ns = pd.to_numeric(pd.Series([\"5\", \"n/a\"]), errors=\"coerce\")\nprint(s.isna().sum())   # 1\n```\n## Impossible values\nWrite a rule. Set rows that break it to missing.\n```python\nimport pandas as pd\ns = pd.Series([25, -3, 200])\nprint(s.where(s.between(0, 120)).tolist())   # [25.0, nan, nan]\n```\n## Make it repeatable\nPut the steps in a function. Never edit the raw file by hand.\n```python\ndef clean(names):\n    return [n.strip().title() for n in names]\nprint(clean([\" asha \", \"JUMA\"]))   # ['Asha', 'Juma']\n```\n## Common mistakes\n- For models, work out fill values from the training data only.\n## Interview angle\nSay why data is missing, how you fill it, and how you check the effect.",
    "lang": "python",
    "code": "import pandas as pd\nimport numpy as np\nraw = pd.DataFrame({\n    \"id\": [1, 2, 2, 3, 4],\n    \"city\": [\" dar\", \"DSM\", \"DSM\", \"Arusha \", None],\n    \"age\": [29, 41, 41, 230, np.nan],\n})\ndef clean(df):\n    df = df.drop_duplicates(\"id\").copy()\n    df[\"city\"] = df.city.str.strip().str.lower().replace({\"dar\": \"dsm\"})\n    df.loc[~df.age.between(0, 120), \"age\"] = np.nan\n    df[\"age_missing\"] = df.age.isna()\n    df[\"age\"] = df.age.fillna(df.age.median())\n    return df\nout = clean(raw)\nassert out.id.is_unique\nprint(out.to_string(index=False))",
    "task": "Clean prices [\"10\",\"n/a\",\"-5\",\"30\"]: make numeric, set non-positive to missing, fill with the median, print the list.",
@@ -558,12 +558,32 @@
    "run": true,
    "id": "py12",
    "output": " id   city  age  age_missing\n  1    dsm 29.0        False\n  2    dsm 41.0        False\n  3 arusha 35.0         True\n  4    NaN 35.0         True",
-   "solution_output": "[10.0, 20.0, 20.0, 30.0]"
+   "solution_output": "[10.0, 20.0, 20.0, 30.0]",
+   "practices": [
+    {
+     "task": "Drop the repeats in [\"a\",\"b\",\"a\"] and print the list.",
+     "hint": "pd.Series(...).drop_duplicates().",
+     "solution": "import pandas as pd\n\nprint(pd.Series([\"a\", \"b\", \"a\"]).drop_duplicates().tolist())",
+     "output": "['a', 'b']"
+    },
+    {
+     "task": "Clean cities [\" nairobi\",\"NAIROBI \",\"arusha\"] and print the count of each.",
+     "hint": "str.strip(), str.title(), value_counts().",
+     "solution": "import pandas as pd\n\ns = pd.Series([\" nairobi\", \"NAIROBI \", \"arusha\"]).str.strip().str.title()\nprint(s.value_counts().to_dict())",
+     "output": "{'Nairobi': 2, 'Arusha': 1}"
+    },
+    {
+     "task": "Ages arrive as [\"23\",\"abc\",\"150\",\"31\"]. Keep only 0 to 120 and print the average of the good ones.",
+     "hint": "to_numeric, then between.",
+     "solution": "import pandas as pd\n\ns = pd.to_numeric(pd.Series([\"23\", \"abc\", \"150\", \"31\"]), errors=\"coerce\")\nprint(s[s.between(0, 120)].mean())",
+     "output": "27.0"
+    }
+   ]
   },
   {
    "title": "Grouping and aggregation",
    "level": 2,
-   "text": "## Split, apply, combine\ngroupby splits rows by key, applies a calculation to each group and combines the results.\n\n```\ndf.groupby(\"city\").revenue.sum()\n```\n\n## Named aggregation\nagg with names produces clear columns:\n\n```\ndf.groupby(\"city\").agg(orders=(\"id\",\"count\"), revenue=(\"revenue\",\"sum\"))\n```\n\n## agg, transform, apply, filter\n- **agg** returns one row per group.\n- **transform** returns a value for every original row, ideal for share of group or filling with the group median.\n- **filter** keeps or removes whole groups.\n- **apply** runs any function but is the slowest.\n\n## Keys\nGroup by several columns for a hierarchy. as_index=False or reset_index keeps the keys as ordinary columns. By default rows with a missing key are dropped; dropna=False keeps them.\n\n## Pivot tables\npivot_table puts one key down the side and another across the top, with an aggregation function. crosstab counts combinations.\n\n## Order of operations\nCalculate row-level measures first (revenue = qty times price), then aggregate. Averaging prices and multiplying by total quantity is wrong.\n\n## Common mistakes\n- count ignores missing values, size counts all rows.\n- Averaging group averages, which weights small groups as much as large ones.\n\n## Interview angle\nExplain transform versus agg. A typical question: \"each order as a percentage of its city's total\".",
+   "text": "## Group, then calculate\n**groupby** splits rows into groups and works out one answer per group.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"A\", \"B\", \"A\"], \"sales\": [5, 2, 4]})\nprint(df.groupby(\"city\").sales.sum())   # A 9, B 2\n```\n## Several answers\n**agg** lets you name each new column.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"A\", \"A\"], \"sales\": [5, 4]})\nprint(df.groupby(\"city\").agg(orders=(\"sales\", \"count\"), total=(\"sales\", \"sum\")))\n```\n## One value for every row\n**transform** gives the group answer on each row. Use it for shares.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"A\", \"A\"], \"sales\": [3, 1]})\nprint(df.sales / df.groupby(\"city\").sales.transform(\"sum\"))   # 0.75, 0.25\n```\n## Pivot tables\nA **pivot table** puts one key down the side and one across the top.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"A\", \"B\"], \"month\": [\"jan\", \"jan\"], \"sales\": [5, 2]})\nprint(df.pivot_table(index=\"city\", columns=\"month\", values=\"sales\", aggfunc=\"sum\"))\n```\n## Right order\nWork out each row first, then add up.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [1, 9], \"price\": [100, 10]})\nprint((df.qty * df.price).sum())   # 190\n```\n## Common mistakes\n- count skips missing values. size counts all rows.\n## Interview angle\nagg gives one row per group. transform keeps every row.",
    "lang": "python",
    "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"city\": [\"Nairobi\", \"Dar\", \"Nairobi\", \"Dar\"],\n    \"revenue\": [17, 120, 30, 35],\n})\nsummary = df.groupby(\"city\", as_index=False).agg(\n    orders=(\"revenue\", \"size\"), total=(\"revenue\", \"sum\"))\nprint(summary.to_string(index=False))\ndf[\"share\"] = (df.revenue / df.groupby(\"city\").revenue.transform(\"sum\")).round(2)\nprint(df.to_string(index=False))",
    "task": "For teams [\"a\",\"b\",\"a\",\"b\"] with points [3,1,2,6], print max points per team and each row minus its team mean.",
@@ -586,12 +606,32 @@
    "run": true,
    "id": "py13",
    "output": "   city  orders  total\n    Dar       2    155\nNairobi       2     47\n   city  revenue  share\nNairobi       17   0.36\n    Dar      120   0.77\nNairobi       30   0.64\n    Dar       35   0.23",
-   "solution_output": "{'a': 3, 'b': 6}\n[0.5, -2.5, -0.5, 2.5]"
+   "solution_output": "{'a': 3, 'b': 6}\n[0.5, -2.5, -0.5, 2.5]",
+   "practices": [
+    {
+     "task": "For team [\"a\",\"b\",\"a\"] and points [1,5,2], print the total per team.",
+     "hint": "groupby(\"team\").points.sum().",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"team\": [\"a\", \"b\", \"a\"], \"points\": [1, 5, 2]})\nprint(df.groupby(\"team\").points.sum().to_dict())",
+     "output": "{'a': 3, 'b': 5}"
+    },
+    {
+     "task": "For city [\"A\",\"A\",\"B\"] and sales [10,30,50], print count and average per city.",
+     "hint": "agg(n=..., mean=...).",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"A\", \"A\", \"B\"], \"sales\": [10, 30, 50]})\nprint(df.groupby(\"city\").agg(n=(\"sales\", \"count\"), mean=(\"sales\", \"mean\")))",
+     "output": "      n  mean\ncity         \nA     2  20.0\nB     1  50.0"
+    },
+    {
+     "task": "The manager wants each sale as a percentage of its city total. Cities [\"A\",\"A\",\"B\"], sales [1,3,5].",
+     "hint": "transform(\"sum\").",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"A\", \"A\", \"B\"], \"sales\": [1, 3, 5]})\ndf[\"pct\"] = df.sales * 100 / df.groupby(\"city\").sales.transform(\"sum\")\nprint(df.to_string(index=False))",
+     "output": "city  sales   pct\n   A      1  25.0\n   A      3  75.0\n   B      5 100.0"
+    }
+   ]
   },
   {
    "title": "Merging and reshaping",
    "level": 2,
-   "text": "## merge\nmerge is the pandas join.\n\n```\norders.merge(customers, on=\"customer_id\", how=\"left\")\n```\n\nhow can be inner, left, right, outer or cross. Use left_on and right_on when names differ. suffixes renames clashing columns.\n\n## Protect yourself\n- validate=\"many_to_one\" raises an error if the right side has duplicate keys, preventing silent row multiplication.\n- indicator=True adds a column saying whether each row matched, perfect for finding gaps.\n- Compare len before and after.\n- Keys must have the same type: \"1\" and 1 do not match.\n\n## concat\npd.concat stacks tables vertically, matching columns by name, or side by side with axis=1, matching by index. Collect pieces in a list and concat once; concatenating inside a loop is slow.\n\n## Wide and long\n**Long** form has one observation per row and suits analysis and plotting. **Wide** form has one column per category and suits reports.\n\n- melt turns wide into long.\n- pivot turns long into wide and fails on duplicates.\n- pivot_table aggregates duplicates.\n- stack and unstack move between index and columns.\n\n## Time-aware joins\nmerge_asof joins each row to the latest earlier match, for example the exchange rate in force at the time of a sale.\n\n## Common mistakes\n- Many-to-many merges that explode row counts.\n- Forgetting how=\"left\" and losing unmatched rows.\n\n## Interview angle\nDescribe how you would check that a merge did what you expected.",
+   "text": "## Join two tables\n**merge** matches rows from two tables on a key.\n```python\nimport pandas as pd\no = pd.DataFrame({\"cid\": [1, 2], \"total\": [50, 20]})\nc = pd.DataFrame({\"cid\": [1], \"name\": [\"Asha\"]})\nprint(o.merge(c, on=\"cid\", how=\"left\"))\n```\n## Which rows stay\ninner keeps matches only. left keeps all rows of the first table.\n```python\nimport pandas as pd\na = pd.DataFrame({\"k\": [1, 2]})\nb = pd.DataFrame({\"k\": [2, 3]})\nprint(len(a.merge(b)), len(a.merge(b, how=\"outer\")))   # 1 3\n```\n## Check the join\nindicator=True shows which rows found no match.\n```python\nimport pandas as pd\na = pd.DataFrame({\"k\": [1, 2]})\nb = pd.DataFrame({\"k\": [1]})\nprint(a.merge(b, how=\"left\", indicator=True))\n```\n## Stack tables\n**concat** puts tables on top of each other.\n```python\nimport pandas as pd\njan = pd.DataFrame({\"qty\": [1]})\nfeb = pd.DataFrame({\"qty\": [2]})\nprint(pd.concat([jan, feb], ignore_index=True))\n```\n## Long and wide\n**Long** has one fact per row. **Wide** has one column per group. melt makes long. pivot makes wide.\n```python\nimport pandas as pd\nw = pd.DataFrame({\"item\": [\"tea\"], \"jan\": [3], \"feb\": [4]})\nprint(w.melt(id_vars=\"item\", var_name=\"month\", value_name=\"qty\"))\n```\n## Nearest earlier match\n**merge_asof** finds the last value before each time, such as a price then.\n```python\nimport pandas as pd\nsales = pd.DataFrame({\"day\": [5]})\nprice = pd.DataFrame({\"day\": [1, 4, 9], \"price\": [10, 12, 15]})\nprint(pd.merge_asof(sales, price, on=\"day\"))   # price 12\n```\n## Common mistakes\n- Repeated keys on both sides make far too many rows.\n## Interview angle\nCompare the row count before and after every join.",
    "lang": "python",
    "code": "import pandas as pd\norders = pd.DataFrame({\"cid\": [\"C1\", \"C2\", \"C9\"], \"amt\": [10, 20, 5]})\ncust = pd.DataFrame({\"cid\": [\"C1\", \"C2\"], \"seg\": [\"Retail\", \"Bulk\"]})\nm = orders.merge(cust, on=\"cid\", how=\"left\",\n                 validate=\"many_to_one\", indicator=True)\nprint(m.to_string(index=False))\nwide = pd.DataFrame({\"city\": [\"Dar\"], \"jan\": [5], \"feb\": [7]})\nprint(wide.melt(id_vars=\"city\", var_name=\"month\", value_name=\"sales\").to_string(index=False))",
    "task": "Turn long data month [\"jan\",\"jan\",\"feb\"], item [\"x\",\"y\",\"x\"], qty [1,2,3] into wide form with 0 for gaps.",
@@ -614,12 +654,32 @@
    "run": true,
    "id": "py14",
    "output": "cid  amt    seg    _merge\n C1   10 Retail      both\n C2   20   Bulk      both\n C9    5    NaN left_only\ncity month  sales\n Dar   jan      5\n Dar   feb      7",
-   "solution_output": "item   x  y\nmonth      \nfeb    3  0\njan    1  2"
+   "solution_output": "item   x  y\nmonth      \nfeb    3  0\njan    1  2",
+   "practices": [
+    {
+     "task": "Join ids [1,2] with names {1:\"Asha\", 2:\"Juma\"} and print the table.",
+     "hint": "merge on \"id\".",
+     "solution": "import pandas as pd\n\na = pd.DataFrame({\"id\": [1, 2]})\nb = pd.DataFrame({\"id\": [1, 2], \"name\": [\"Asha\", \"Juma\"]})\nprint(a.merge(b, on=\"id\"))",
+     "output": "   id  name\n0   1  Asha\n1   2  Juma"
+    },
+    {
+     "task": "Orders have cid [1,2,9]; customers have cid [1,2]. Print the cid values with no customer.",
+     "hint": "how=\"left\", indicator=True.",
+     "solution": "import pandas as pd\n\no = pd.DataFrame({\"cid\": [1, 2, 9]})\nc = pd.DataFrame({\"cid\": [1, 2]})\nm = o.merge(c, how=\"left\", indicator=True)\nprint(m[m._merge == \"left_only\"].cid.tolist())",
+     "output": "[9]"
+    },
+    {
+     "task": "A report needs one column per month. Rows: item [\"tea\",\"tea\"], month [\"jan\",\"feb\"], qty [3,4].",
+     "hint": "pivot(index=\"item\", columns=\"month\", values=\"qty\").",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"item\": [\"tea\", \"tea\"], \"month\": [\"jan\", \"feb\"], \"qty\": [3, 4]})\nprint(df.pivot(index=\"item\", columns=\"month\", values=\"qty\"))",
+     "output": "month  feb  jan\nitem           \ntea      4    3"
+    }
+   ]
   },
   {
    "title": "Dates, times and text patterns",
    "level": 2,
-   "text": "## Dates\npd.to_datetime converts text. Give format=\"%d/%m/%Y\" when the layout is ambiguous: 03/04/2026 can mean two different days.\n\nThe .dt accessor gives year, month, day_name, and more. Subtracting dates gives a Timedelta.\n\n## Time series tools\n- Set a datetime index, then **resample** to group by period.\n- rolling computes moving averages.\n- shift moves values to compare with the previous period.\n- pct_change gives growth.\n\n## Time zones\ntz_localize states which zone naive times are in; tz_convert moves to another. Store in UTC.\n\n## Regular expressions\nA regex describes a text pattern.\n\n- \\d a digit, \\w a letter or digit, \\s a space.\n- + one or more, * zero or more, ? optional.\n- ^ start, $ end.\n- ( ) captures a part.\n\nIn Python write patterns as raw strings, r\"...\". re.search finds, re.findall lists matches, re.sub replaces. In pandas use str.extract to pull parts into columns.\n\n## Validate, do not guess\nCount rows that fail to match. A pattern that works on the first hundred rows often fails later.\n\n## Keep it simple\nIf strip, split or startswith solves the task, use them. They are easier to read than a regex.\n\n## Common mistakes\n- Forgetting that a dot matches any character.\n- Greedy patterns that take more than intended; add ? after + or *.\n\n## Interview angle\nA typical task: extract phone numbers or order codes from free text, then report how many failed.",
+   "text": "## Turn text into dates\nGive the format when day and month could be mixed up.\n```python\nimport pandas as pd\nd = pd.to_datetime(\"03/04/2026\", format=\"%d/%m/%Y\")\nprint(d.month, d.day_name())   # 4 Friday\n```\n## Time between dates\nTake one date from another to get days.\n```python\nimport pandas as pd\nprint((pd.Timestamp(\"2026-03-10\") - pd.Timestamp(\"2026-03-01\")).days)   # 9\n```\n## Trends\n**rolling** averages the last few values. **shift** looks at the value before.\n```python\nimport pandas as pd\ns = pd.Series([10, 20, 30])\nprint(s.rolling(2).mean().tolist())    # [nan, 15.0, 25.0]\nprint((s - s.shift(1)).tolist())       # [nan, 10.0, 10.0]\n```\n## Time zones\nStore times in **UTC**, the world standard time.\n```python\nimport pandas as pd\nt = pd.Timestamp(\"2026-01-01 12:00\", tz=\"Africa/Nairobi\")\nprint(t.tz_convert(\"UTC\").hour)   # 9\n```\n## Text patterns\nA **regex** describes a shape of text. \\d is a digit and + means one or more.\n```python\nimport re\nprint(re.findall(r\"\\d+\", \"3 bags, 25 kg\"))   # ['3', '25']\n```\n## Replace with a pattern\nre.sub swaps every match.\n```python\nimport re\nprint(re.sub(r\"\\s+\", \" \", \"too    many   spaces\"))\n```\n## Count the misses\nAlways check how many rows did not match.\n```python\nimport re\ncodes = [\"AB-12\", \"bad\"]\nprint(sum(not re.search(r\"^[A-Z]{2}-\\d+$\", c) for c in codes))   # 1\n```\n## Common mistakes\n- A dot in a pattern means any character.\n## Interview angle\nUse simple tools like split when they are enough.",
    "lang": "python",
    "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"when\": [\"05/01/2026\", \"18/02/2026\", \"03/03/2026\"],\n    \"note\": [\"order KE-104 paid\", \"TZ-22 pending\", \"no code\"],\n})\ndf[\"when\"] = pd.to_datetime(df.when, format=\"%d/%m/%Y\")\ndf[\"month\"] = df.when.dt.month_name()\ndf[[\"country\", \"num\"]] = df.note.str.extract(r\"([A-Z]{2})-(\\d+)\")\nprint(df[[\"month\", \"country\", \"num\"]].to_string(index=False))\nprint((df.when.max() - df.when.min()).days)",
    "task": "Extract all numbers from \"3 bags, 25 kg, 2 boxes\" and print their sum.",
@@ -642,12 +702,32 @@
    "run": true,
    "id": "py15",
    "output": "   month country num\n January      KE 104\nFebruary      TZ  22\n   March     NaN NaN\n57",
-   "solution_output": "30"
+   "solution_output": "30",
+   "practices": [
+    {
+     "task": "Print the day name for 2026-01-01.",
+     "hint": "pd.Timestamp(...).day_name().",
+     "solution": "import pandas as pd\n\nprint(pd.Timestamp(\"2026-01-01\").day_name())",
+     "output": "Thursday"
+    },
+    {
+     "task": "From \"Call 0712345678 or 0755000111\", print all 10-digit numbers as a list.",
+     "hint": "\\d{10}.",
+     "solution": "import re\n\nprint(re.findall(r\"\\d{10}\", \"Call 0712345678 or 0755000111\"))",
+     "output": "['0712345678', '0755000111']"
+    },
+    {
+     "task": "Sales on [\"2026-01-05\",\"2026-01-20\",\"2026-02-02\"] are [10,20,30]. Print the total per month.",
+     "hint": "to_datetime, then .dt.month.",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"day\": [\"2026-01-05\", \"2026-01-20\", \"2026-02-02\"], \"sales\": [10, 20, 30]})\ndf[\"month\"] = pd.to_datetime(df.day).dt.month\nprint(df.groupby(\"month\").sales.sum().to_dict())",
+     "output": "{1: 30, 2: 30}"
+    }
+   ]
   },
   {
    "title": "Visualising data",
    "level": 2,
-   "text": "## Why plot\nSummaries hide shape. Very different datasets can share the same mean and correlation. A chart shows clusters, outliers and curves at once.\n\n## Choose by question\n- **Comparison** across categories: bar chart.\n- **Change over time**: line chart.\n- **Distribution** of one number: histogram or box plot.\n- **Relationship** between two numbers: scatter plot.\n- **Parts of a whole**: stacked bar, rarely a pie.\n\n## matplotlib basics\nA **Figure** holds one or more **Axes**. fig, ax = plt.subplots() then call ax.bar, ax.plot, ax.hist, ax.scatter. Label with ax.set_title, set_xlabel and set_ylabel. Save with fig.savefig.\n\npandas can plot directly with df.plot(kind=\"bar\"). seaborn builds statistical charts with less code.\n\n## Honest charts\n- Bar charts must start at zero, because length carries the value.\n- Label units.\n- Sort categories by value.\n- Avoid 3D effects and needless colours.\n- Do not use two different y axes to suggest a relationship.\n\n## Text histograms\nWhen you cannot display images, printing bars of # characters is a quick way to check shape in a terminal or a log.\n\n## Common mistakes\n- Too many lines on one chart.\n- Overplotted scatter plots; use transparency or sampling.\n- Choosing bin sizes that hide or invent patterns. Try several.\n\n## Interview angle\nExpect \"how would you show this to a manager?\" Say what decision the chart supports, then pick the simplest form that answers it. Put the main message in the title.",
+   "text": "## Why draw\nA chart shows shape, gaps and odd values that totals hide.\n```python\nimport matplotlib.pyplot as plt\nplt.plot([1, 2, 3], [2, 9, 4])\nplt.show()\n```\n## Pick the right chart\nBars compare groups. Lines show time. A histogram shows spread. Dots show how two numbers relate.\n```python\nimport matplotlib.pyplot as plt\nplt.bar([\"tea\", \"rice\"], [3, 8])\nplt.show()\n```\n## Label it\nA **title** says the message. Label each axis and its unit.\n```python\nimport matplotlib.pyplot as plt\nfig, ax = plt.subplots()\nax.bar([\"Jan\", \"Feb\"], [40, 55])\nax.set_title(\"Sales grew in February\")\nax.set_ylabel(\"Orders\")\nplt.show()\n```\n## Be honest\nStart bar charts at zero. Sort bars by size. Skip 3D effects.\n```python\ndata = {\"Home\": 4, \"Tech\": 12, \"Food\": 9}\nprint(sorted(data, key=data.get, reverse=True))   # ['Tech', 'Food', 'Home']\n```\n## Charts with text\nIn a log or terminal you can draw with # signs.\n```python\nfor name, n in {\"tea\": 3, \"rice\": 6}.items():\n    print(name.ljust(5), \"#\" * n)\n```\n## Common mistakes\n- Too many lines on one chart.\n## Interview angle\nSay which decision the chart helps, then pick the simplest one.",
    "lang": "python",
    "code": "values = [3, 7, 8, 12, 13, 14, 18, 22, 23, 41]\nwidth = 10\nbins = {}\nfor v in values:\n    low = v // width * width\n    bins[low] = bins.get(low, 0) + 1\nfor low in sorted(bins):\n    print(f\"{low:>2}-{low + width - 1:<2} \" + \"#\" * bins[low])",
    "task": "Print a horizontal text bar chart for {\"Food\": 9, \"Home\": 4, \"Tech\": 12}, largest first.",
@@ -670,12 +750,32 @@
    "run": true,
    "id": "py16",
    "output": " 0-9  ###\n10-19 ####\n20-29 ##\n40-49 #",
-   "solution_output": "Tech ############\nFood #########\nHome ####"
+   "solution_output": "Tech ############\nFood #########\nHome ####",
+   "practices": [
+    {
+     "task": "Print a row of # for each of {\"a\": 2, \"b\": 5}.",
+     "hint": "\"#\" * n.",
+     "solution": "for k, n in {\"a\": 2, \"b\": 5}.items():\n    print(k, \"#\" * n)",
+     "output": "a ##\nb #####"
+    },
+    {
+     "task": "Draw a bar chart of {\"Mon\": 4, \"Tue\": 7} and print \"done\".",
+     "hint": "plt.bar, then plt.show().",
+     "solution": "import matplotlib.pyplot as plt\n\nd = {\"Mon\": 4, \"Tue\": 7}\nplt.bar(list(d), list(d.values()))\nplt.title(\"Orders per day\")\nplt.show()\nprint(\"done\")",
+     "output": "done"
+    },
+    {
+     "task": "The boss wants cities sorted by sales as text bars, one # per 10. Data: Arusha 30, Nairobi 70, Dodoma 20.",
+     "hint": "sorted with key and reverse.",
+     "solution": "sales = {\"Arusha\": 30, \"Nairobi\": 70, \"Dodoma\": 20}\nfor city in sorted(sales, key=sales.get, reverse=True):\n    print(city.ljust(8), \"#\" * (sales[city] // 10))",
+     "output": "Nairobi  #######\nArusha   ###\nDodoma   ##"
+    }
+   ]
   },
   {
    "title": "Testing and code quality",
    "level": 3,
-   "text": "## Why test data code\nData code often fails silently: it runs and returns wrong numbers. Tests catch this.\n\n## assert and pytest\nassert condition, \"message\" stops the program if the condition is false. With pytest, write functions whose names start with test_ in files named test_*.py, then run pytest.\n\n```\ndef test_revenue():\n    assert revenue(2, 5) == 10\n```\n\n## What to test\n- A normal case with a result you worked out by hand.\n- Edge cases: empty input, missing values, zero, negative.\n- Bad input raising a clear error.\n\n## Data tests\nCheck the data as well as the code: keys unique, no unexpected nulls, values in range, row counts within bounds.\n\n## Readable code\n- Meaningful names.\n- Small functions.\n- PEP 8 layout; a formatter such as black or ruff applies it for you.\n- Comments explain why, not what.\n\n## Reproducibility\nUse a virtual environment for each project (python -m venv .venv) and record versions in requirements.txt. Set random seeds. Keep secrets out of code.\n\n## Notebooks and scripts\nNotebooks are good for exploring, but cells can run out of order. Restart and run all before trusting results. Move stable logic into .py modules and import it.\n\n## Version control\nCommit small changes with clear messages so you can see what changed and return to a working state.\n\n## Interview angle\nDescribe how you would know a pipeline is correct: unit tests, data checks, reconciliation with a known total, and monitoring.",
+   "text": "## Why test\nData code can run without errors and still give wrong numbers.\n```python\ndef total(prices):\n    return sum(prices)\nprint(total([2, 3]))   # 5, check this by hand\n```\n## assert\n**assert** stops the program when a test is false.\n```python\ndef total(prices):\n    return sum(prices)\nassert total([2, 3]) == 5, \"total is wrong\"\nprint(\"ok\")\n```\n## Test the edges\nTry empty input, zero, negatives and missing values.\n```python\ndef mean(v):\n    return sum(v) / len(v) if v else None\nprint(mean([]), mean([4]))   # None 4.0\n```\n## pytest\n**pytest** is a tool that finds and runs tests. Test names start with test_.\n```text\ndef test_total():\n    assert total([2, 3]) == 5\n# run in a terminal: pytest\n```\n## Check the data too\nKeys should be unique. Values should be in range.\n```python\nids = [1, 2, 3]\nassert len(ids) == len(set(ids))\nprint(\"keys unique\")\n```\n## Readable code\nUse clear names and small functions. A comment says why.\n```python\ntax_rate = 0.16   # VAT used in this practice shop\nprint(100 * tax_rate)   # 16.0\n```\n## Repeat your results\nKeep one environment per project and list the versions.\n```bash\npython -m venv .venv\npip freeze > requirements.txt\n```\n## Common mistakes\n- Trusting a notebook without \"restart and run all\".\n## Interview angle\nTalk about tests, data checks and matching a known total.",
    "lang": "python",
    "code": "def safe_rate(part, whole):\n    if whole < 0 or part < 0:\n        raise ValueError(\"negative input\")\n    return 0.0 if whole == 0 else part / whole\n\ndef test_safe_rate():\n    assert safe_rate(1, 4) == 0.25\n    assert safe_rate(0, 0) == 0.0\n    try:\n        safe_rate(-1, 2)\n    except ValueError:\n        return \"all tests passed\"\n    raise AssertionError(\"expected ValueError\")\n\nprint(test_safe_rate())",
    "task": "Write mean(values) that returns None for an empty list, and check two cases with assert. Print \"ok\".",
@@ -698,12 +798,32 @@
    "run": true,
    "id": "py17",
    "output": "all tests passed",
-   "solution_output": "ok"
+   "solution_output": "ok",
+   "practices": [
+    {
+     "task": "Write double(x), test it with assert, and print \"ok\".",
+     "hint": "assert double(2) == 4.",
+     "solution": "def double(x):\n    return x * 2\n\nassert double(2) == 4\nprint(\"ok\")",
+     "output": "ok"
+    },
+    {
+     "task": "Write safe_divide(a, b) that returns None when b is 0. Test both cases and print \"ok\".",
+     "hint": "Use an if before dividing.",
+     "solution": "def safe_divide(a, b):\n    return None if b == 0 else a / b\n\nassert safe_divide(6, 2) == 3\nassert safe_divide(1, 0) is None\nprint(\"ok\")",
+     "output": "ok"
+    },
+    {
+     "task": "Before a load, check orders [(1,50),(2,-5),(1,20)] as (id, amount). Print how many repeat ids and negative amounts.",
+     "hint": "len(ids) - len(set(ids)).",
+     "solution": "rows = [(1, 50), (2, -5), (1, 20)]\nids = [i for i, _ in rows]\nprint(len(ids) - len(set(ids)), sum(a < 0 for _, a in rows))",
+     "output": "1 1"
+    }
+   ]
   },
   {
    "title": "Writing fast Python",
    "level": 3,
-   "text": "## Measure first\nGuessing where time goes is usually wrong. Use timeit for small pieces and cProfile for a whole program. Improve the slowest part, then measure again.\n\n## Complexity\n**Big O** describes how work grows with size n.\n- O(1): dictionary lookup.\n- O(n): one pass.\n- O(n log n): sorting.\n- O(n squared): a loop inside a loop.\n\nReplacing a nested loop with a dictionary lookup often turns hours into seconds.\n\n## Vectorise\nUse NumPy and pandas column operations instead of loops or apply. np.where and np.select replace row-by-row if statements.\n\n## Memory\n- Read only needed columns with usecols.\n- Use smaller types and category for repeated text.\n- Process in chunks.\n- Use Parquet rather than CSV.\n\ndf.memory_usage(deep=True) shows where memory goes.\n\n## Bigger than one machine\n- First try DuckDB or chunking on one machine.\n- Spark or a cloud warehouse when data really does not fit, or must be processed across a cluster.\n\n## Parallel work\nFor waiting on networks, use threads or asyncio. For heavy computation, use multiple processes.\n\n## Caching\nStore results of expensive repeated calls with functools.lru_cache.\n\n## Common mistakes\n- Optimising code that runs once and takes a second.\n- Making code unreadable for a tiny gain.\n\n## Interview angle\n\"Your script is too slow, what do you do?\" Profile, find the bottleneck, improve the algorithm, vectorise, then consider more hardware.",
+   "text": "## Measure first\nDo not guess what is slow. **timeit** times small code.\n```python\nimport timeit\nt = timeit.timeit(\"sum(range(100))\", number=1000)\nprint(t > 0)   # True\n```\n## How work grows\n**Big O** says how time grows with data. A dictionary lookup stays fast. A loop inside a loop gets slow quickly.\n```python\nprices = {\"tea\": 3, \"rice\": 8}\nprint(prices[\"rice\"])   # 8, found in one step\n```\n## Use whole columns\nNumPy and pandas beat loops.\n```python\nimport numpy as np\na = np.array([5, 50])\nprint(np.where(a > 10, \"big\", \"small\"))\n```\n## Save memory\nStore repeated text as **category**.\n```python\nimport pandas as pd\ns = pd.Series([\"Arusha\"] * 1000)\nprint(s.astype(\"category\").memory_usage(deep=True) < s.memory_usage(deep=True))   # True\n```\n## Remember answers\n**lru_cache** saves results, so the same work runs once.\n```python\nfrom functools import lru_cache\n@lru_cache\ndef square(x):\n    return x * x\nprint(square(4), square(4))   # 16 16\n```\n## Too big for one machine\nFirst read in **chunks** (pieces). Use Spark only when one machine is not enough.\n```python\nimport pandas as pd, io\ndata = io.StringIO(\"n\\n1\\n2\\n3\\n\")\nprint(sum(c.n.sum() for c in pd.read_csv(data, chunksize=2)))   # 6\n```\n## Common mistakes\n- Speeding up code that runs once in a second.\n## Interview angle\nMeasure, find the slow part, fix the method, then think about hardware.",
    "lang": "python",
    "code": "import numpy as np\nids = list(range(10000))\nwanted = list(range(0, 10000, 3))\nwanted_set = set(wanted)           # O(1) lookups\nprint(sum(1 for i in ids if i in wanted_set))\n\namount = np.array([5, 40, 120])\nsize = np.select([amount >= 100, amount >= 30], [\"large\", \"medium\"], \"small\")\nprint(size.tolist())",
    "task": "Cache a recursive fib(n) with lru_cache and print fib(80).",
@@ -726,7 +846,27 @@
    "run": true,
    "id": "py18",
    "output": "3334\n['small', 'medium', 'large']",
-   "solution_output": "23416728348467685"
+   "solution_output": "23416728348467685",
+   "practices": [
+    {
+     "task": "Use a set to print which of [\"tea\",\"oil\"] are in stock [\"rice\",\"tea\"].",
+     "hint": "x in stock_set.",
+     "solution": "stock = {\"rice\", \"tea\"}\nprint([x for x in [\"tea\", \"oil\"] if x in stock])",
+     "output": "['tea']"
+    },
+    {
+     "task": "Use np.where to label [3, 12, 7] as \"high\" if above 5, else \"low\".",
+     "hint": "np.where(a > 5, \"high\", \"low\").",
+     "solution": "import numpy as np\n\na = np.array([3, 12, 7])\nprint(np.where(a > 5, \"high\", \"low\").tolist())",
+     "output": "['low', 'high', 'high']"
+    },
+    {
+     "task": "A file is too big to load at once. Total the column n from \"n\\n5\\n6\\n7\\n8\\n\" in chunks of 2.",
+     "hint": "read_csv(..., chunksize=2).",
+     "solution": "import pandas as pd, io\n\ntotal = 0\nfor chunk in pd.read_csv(io.StringIO(\"n\\n5\\n6\\n7\\n8\\n\"), chunksize=2):\n    total += chunk.n.sum()\nprint(total)",
+     "output": "26"
+    }
+   ]
   }
  ]
 }
