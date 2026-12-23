@@ -12,6 +12,13 @@ async function mayAsk(token) {
 }
 
 export default async function handler(req, res) {
+  // Health check: asks Google whether the key and model are accepted. It uses no tutor questions.
+  if (req.method === 'GET') {
+    const key = process.env.GEMINI_API_KEY, model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+    if (!key) return res.status(503).json({ ready: false, reason: 'no key' });
+    const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}`, { headers: { 'x-goog-api-key': key } });
+    return res.status(200).json({ ready: r.ok, model, google: r.status });
+  }
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
   const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
   const messages = req.body?.messages;
