@@ -2,8 +2,10 @@
 
 Lessons, shadow-code typing practice and an AI tutor for Python, R, SQL, Hadoop, Spark and cloud.
 
-- `index.html`: the whole app (SQL runs in the browser).
-- `api/tutor.js`: AI tutor via the Gemini API. Needs `LAB_PASSCODE` and `GEMINI_API_KEY`.
-- Progress syncs to Supabase (`lab_progress` table, access only through `lab_load` / `lab_save`).
+- `index.html`, `app.css`, `app.js`: the app (sign-in, lessons, job tickets, study reports).
+- `runner.js`: runs Python and R in the browser.
+- `api/tutor.js`: AI tutor via the Gemini API, for the signed-in owner only. Needs `GEMINI_API_KEY`.
+- Supabase: `lab_members`, `lab_user_progress`, `lab_activity`, `lab_visits`, all with row level security.
+- `workspace/`: the Codespaces work environment.
 
 This branch is independent from `main`.

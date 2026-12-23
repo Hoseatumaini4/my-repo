@@ -1,16 +1,20 @@
-// AI tutor endpoint: passcode protected, calls the Gemini API.
-import { timingSafeEqual } from 'node:crypto';
+// AI tutor endpoint: only the signed-in lab owner may use it. Calls the Gemini API.
+const SUPABASE_URL = 'https://zduclsouzylvwwmxgelw.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_O9_AMU5kLA_oZKg3DfviTQ_q2pTdp8w';
 
-const same = (a, b) => {
-  const x = Buffer.from(a), y = Buffer.from(b);
-  return x.length === y.length && timingSafeEqual(x, y);
-};
+async function isMember(token) {
+  if (!token) return false;
+  // Row level security returns a row only to a verified member.
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/lab_members?select=user_id`, {
+    headers: { apikey: SUPABASE_KEY, authorization: `Bearer ${token}` },
+  });
+  return r.ok && (await r.json()).length === 1;
+}
 
 export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ error: 'POST only' });
-  const pass = process.env.LAB_PASSCODE;
-  if (!pass || !same(String(req.headers['x-lab-pass'] || ''), pass))
-    return res.status(401).json({ error: 'Enter the tutor passcode under "Tutor access and sync".' });
+  const token = String(req.headers.authorization || '').replace(/^Bearer /, '');
+  if (!await isMember(token)) return res.status(401).json({ error: 'Sign in again to use the tutor.' });
 
   const messages = req.body?.messages;
   const valid = Array.isArray(messages) && messages.length > 0 && messages.length <= 14 &&
