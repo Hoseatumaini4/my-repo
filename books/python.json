@@ -199,7 +199,7 @@
   {
    "title": "Comprehensions and built-in tools",
    "level": 1,
-   "text": "## Build collections in one line\n```\nsquares = [x*x for x in range(5)]\nbig = [x for x in data if x > 10]\nlookup = {name: len(name) for name in names}\nunique = {c.lower() for c in cities}\n```\n\nRead it as: what to produce, for each item, under which condition. The condition comes last. An if-else that chooses a value goes before for.\n\n## Generator expressions\nRound brackets make values one at a time without storing them: sum(x*x for x in data). Use this for large data.\n\n## Built-ins worth knowing\n- sum, min, max, len\n- sorted with key and reverse\n- any and all for yes or no across many values\n- zip and enumerate\n- map and filter (comprehensions are usually clearer)\n\n## itertools and collections\n- defaultdict creates missing values automatically, ideal for grouping.\n- Counter counts.\n- itertools.groupby groups **adjacent** equal items, so sort first.\n- itertools.chain joins iterables.\n\n## When not to use them\nIf a comprehension needs two loops and two conditions, write ordinary loops. Readability beats cleverness. Never use a comprehension just for side effects such as printing.\n\n## Common mistakes\n- Forgetting that a generator can be consumed only once.\n- Confusing {} dict and set comprehensions: a colon makes it a dict.\n\n## Real work\nCleaning column names is a typical use: [c.strip().lower().replace(\" \", \"_\") for c in columns]. Grouping records by key with defaultdict(list) is another, and it mirrors what MapReduce does at scale.",
+   "text": "## Build a list in one line\nA **comprehension** builds a new collection from old items in one line. Read it as: what to make, for each item.\n```python\nprint([x * x for x in range(4)])   # [0, 1, 4, 9]\n```\n## Keep only some items\nPut the test with if at the end.\n```python\nprices = [5, 12, 30]\nprint([p for p in prices if p > 10])   # [12, 30]\n```\n## Sets and dictionaries\nCurly brackets make a set (no repeats). With a colon they make a dictionary.\n```python\nprint({c.lower() for c in [\"Arusha\", \"ARUSHA\"]})   # {'arusha'}\nprint({n: len(n) for n in [\"tea\", \"rice\"]})        # {'tea': 3, 'rice': 4}\n```\n## Without storing a list\nRound brackets give one value at a time. This saves memory with large data.\n```python\nprint(sum(x * x for x in range(4)))   # 14\n```\n## Handy built-ins\n**sorted** puts items in order. **zip** pairs two lists. **any** and **all** answer yes or no.\n```python\nprint(sorted([3, 1, 2], reverse=True))       # [3, 2, 1]\nprint(list(zip([\"a\", \"b\"], [1, 2])))         # [('a', 1), ('b', 2)]\nprint(any(x > 2 for x in [1, 2, 3]))         # True\n```\n## Count and group\n**Counter** counts. **defaultdict** makes a missing key for you.\n```python\nfrom collections import Counter\nprint(Counter([\"tea\", \"rice\", \"tea\"])[\"tea\"])   # 2\n```\n## Common mistakes\n- A generator can be used only once.\n- A line with two loops and two tests is hard to read. Write normal loops.",
    "lang": "python",
    "code": "from collections import defaultdict\norders = [(\"Nairobi\", 17), (\"Arusha\", 12), (\"Nairobi\", 30)]\nby_city = defaultdict(list)\nfor city, amount in orders:\n    by_city[city].append(amount)\ntotals = {c: sum(v) for c, v in by_city.items()}\nprint(totals)\nprint([c for c, t in totals.items() if t > 20])\nprint(any(a > 25 for _, a in orders))",
    "task": "Clean the headers [\" Order ID\", \"Unit Price \"] to snake_case and print the list.",
@@ -222,12 +222,32 @@
    "run": true,
    "id": "py05",
    "output": "{'Nairobi': 47, 'Arusha': 12}\n['Nairobi']\nTrue",
-   "solution_output": "['order_id', 'unit_price']"
+   "solution_output": "['order_id', 'unit_price']",
+   "practices": [
+    {
+     "task": "Make a list of each number 1 to 5 multiplied by 10, and print it.",
+     "hint": "[x * 10 for x in range(1, 6)].",
+     "solution": "print([x * 10 for x in range(1, 6)])",
+     "output": "[10, 20, 30, 40, 50]"
+    },
+    {
+     "task": "From prices = [4, 25, 9, 40], print only the prices of 10 or more.",
+     "hint": "Put if at the end.",
+     "solution": "prices = [4, 25, 9, 40]\nprint([p for p in prices if p >= 10])",
+     "output": "[25, 40]"
+    },
+    {
+     "task": "The manager gives sales = [\"tea\",\"rice\",\"tea\",\"oil\",\"tea\"]. Print the top product and its count.",
+     "hint": "Counter(sales).most_common(1).",
+     "solution": "from collections import Counter\n\nsales = [\"tea\", \"rice\", \"tea\", \"oil\", \"tea\"]\nname, count = Counter(sales).most_common(1)[0]\nprint(name, count)",
+     "output": "tea 3"
+    }
+   ]
   },
   {
    "title": "Files, CSV, JSON and errors",
    "level": 2,
-   "text": "## Reading and writing\nUse **with**, which closes the file even if something fails.\n\n```\nwith open(\"data.csv\", encoding=\"utf-8\") as f:\n    for line in f:\n        ...\n```\n\nLooping over a file reads one line at a time, so size is not a limit. Modes are \"r\" read, \"w\" overwrite, \"a\" append. Always state the encoding.\n\n## CSV and JSON\nThe csv module handles quoting and commas inside values; splitting on commas yourself does not. csv.DictReader gives each row as a dictionary. The json module converts between text and Python dictionaries and lists. CSV has no types: everything is text.\n\n## pathlib\nPath(\"data\") / \"raw\" / \"a.csv\" builds paths that work on every system. exists, glob and mkdir are methods.\n\n## Exceptions\nAn error stops the program unless caught.\n\n```\ntry:\n    value = float(text)\nexcept ValueError:\n    value = None\n```\n\nCatch the **specific** error you expect. A bare except hides bugs and even blocks Ctrl+C. finally runs always. raise signals a problem of your own, with a clear message.\n\n## Read a traceback\nStart at the bottom line, which names the error, then move upward to find the line in your code.\n\n## Data pipelines\nDo not silently skip bad rows. Count them and keep them aside with the reason. Fail loudly if too many are bad.\n\n## Logging\nUse the logging module instead of print in real programs, so messages have levels and can be switched off.\n\n## Interview angle\nWhy use with? It guarantees cleanup. Why not except Exception everywhere? It hides the real fault.",
+   "text": "## Open a file safely\nUse **with**. It closes the file for you, even when an error happens. \"w\" writes and \"r\" reads.\n```python\nwith open(\"note.txt\", \"w\", encoding=\"utf-8\") as f:\n    f.write(\"Hello\")\nwith open(\"note.txt\", encoding=\"utf-8\") as f:\n    print(f.read())   # Hello\n```\n## CSV\nA **CSV** file is a table as text. The csv module reads it. Every value comes back as text.\n```python\nimport csv, io\ndata = io.StringIO(\"city,qty\\nNairobi,2\\n\")\nfor row in csv.DictReader(data):\n    print(row[\"city\"], row[\"qty\"])   # Nairobi 2\n```\n## JSON\n**JSON** is text that looks like lists and dictionaries.\n```python\nimport json\norder = json.loads('{\"id\": 7, \"items\": [\"tea\"]}')\nprint(order[\"items\"])   # ['tea']\n```\n## Paths\n**pathlib** builds file paths that work on every computer.\n```python\nfrom pathlib import Path\nprint((Path(\"data\") / \"raw\" / \"a.csv\").name)   # a.csv\n```\n## Catch errors\nAn **exception** is an error while the code runs. Catch only the one you expect.\n```python\ntry:\n    value = float(\"abc\")\nexcept ValueError:\n    value = None\nprint(value)   # None\n```\n## Read the error message\nStart at the bottom line. It names the error. Then look up for your line number.\n```text\nValueError: could not convert string to float: 'abc'\n```\n## Keep bad rows\nDo not drop bad data in silence. Count it and keep it.\n```python\nbad = [x for x in [\"5\", \"x\"] if not x.isdigit()]\nprint(len(bad), bad)   # 1 ['x']\n```\n## Common mistakes\n- A bare except hides real bugs.\n## Interview angle\nWhy use with? It always closes the file.",
    "lang": "python",
    "code": "import csv, io, json\nraw = \"name,age\\nAsha,29\\nJuma,abc\\nNeema,41\\n\"\ngood, bad = [], []\nfor row in csv.DictReader(io.StringIO(raw)):\n    try:\n        row[\"age\"] = int(row[\"age\"])\n        good.append(row)\n    except ValueError:\n        bad.append(row[\"name\"])\nprint(json.dumps(good))\nprint(\"rejected:\", bad)",
    "task": "Convert [\"5\", \"x\", \"7\"] to numbers, skipping bad ones, and print the sum and the number rejected.",
@@ -250,12 +270,32 @@
    "run": true,
    "id": "py06",
    "output": "[{\"name\": \"Asha\", \"age\": 29}, {\"name\": \"Neema\", \"age\": 41}]\nrejected: ['Juma']",
-   "solution_output": "12.0 1"
+   "solution_output": "12.0 1",
+   "practices": [
+    {
+     "task": "Write \"tea\" to a file called item.txt, read it back and print it.",
+     "hint": "Open once with \"w\", then again to read.",
+     "solution": "with open(\"item.txt\", \"w\") as f:\n    f.write(\"tea\")\nwith open(\"item.txt\") as f:\n    print(f.read())",
+     "output": "tea"
+    },
+    {
+     "task": "From the CSV text \"item,price\\ntea,3\\nrice,8\\n\", print the total price.",
+     "hint": "DictReader, then int() each price.",
+     "solution": "import csv, io\n\ndata = io.StringIO(\"item,price\\ntea,3\\nrice,8\\n\")\nprint(sum(int(row[\"price\"]) for row in csv.DictReader(data)))",
+     "output": "11"
+    },
+    {
+     "task": "Payments arrive as [\"100\",\"n/a\",\"250\",\"\"]. Print the good total and the number of bad values.",
+     "hint": "try, except ValueError, and count.",
+     "solution": "total, bad = 0, 0\nfor raw in [\"100\", \"n/a\", \"250\", \"\"]:\n    try:\n        total += int(raw)\n    except ValueError:\n        bad += 1\nprint(total, bad)",
+     "output": "350 2"
+    }
+   ]
   },
   {
    "title": "Classes and objects",
    "level": 2,
-   "text": "## Why classes\nA class bundles data with the functions that work on it. You use objects constantly: a DataFrame and a scikit-learn model are both objects.\n\n```\nclass Order:\n    def __init__(self, qty, price):\n        self.qty = qty\n        self.price = price\n    def revenue(self):\n        return self.qty * self.price\n```\n\n__init__ sets up a new object. self is the object itself. Attributes hold state; methods are behaviour.\n\n## Special methods\n__repr__ controls how the object prints. __len__ and __eq__ let it work with len and ==.\n\n## dataclasses\nFor objects that mainly hold data, @dataclass writes __init__, __repr__ and __eq__ for you.\n\n## Inheritance and composition\nA subclass reuses and extends a parent. super() calls the parent's version. Prefer **composition**, where an object contains others, unless there is a true \"is a\" relationship.\n\n## The scikit-learn pattern\nAn estimator has fit, which learns from data, and predict or transform, which apply what was learned. You can write your own by following the same method names, then use it inside a pipeline.\n\n## Encapsulation\nA leading underscore marks an attribute as internal by convention. A @property makes a method read like an attribute.\n\n## When not to use a class\nIf there is no state, a function is simpler. Do not create classes for the sake of it.\n\n## Common mistakes\n- Forgetting self in a method signature.\n- Defining a list on the class itself, which all objects then share.\n\n## Interview angle\nExplain class versus instance, and what self is.",
+   "text": "## Why classes\nA **class** is a plan for making objects. It keeps data and the functions that use it together.\n```python\nclass Order:\n    def __init__(self, qty, price):\n        self.qty = qty\n        self.price = price\n\nprint(Order(2, 8).qty)   # 2\n```\n## Methods\nA **method** is a function inside a class. **self** means this object.\n```python\nclass Order:\n    def __init__(self, qty, price):\n        self.qty, self.price = qty, price\n    def revenue(self):\n        return self.qty * self.price\n\nprint(Order(2, 8).revenue())   # 16\n```\n## Short data classes\n**@dataclass** writes the setup code for you.\n```python\nfrom dataclasses import dataclass\n@dataclass\nclass Item:\n    name: str\n    price: float\nprint(Item(\"tea\", 3.0))   # Item(name='tea', price=3.0)\n```\n## Build on another class\nA **subclass** gets everything its parent has, and can add more.\n```python\nclass Shop:\n    def open(self):\n        return \"open\"\nclass Kiosk(Shop):\n    pass\nprint(Kiosk().open())   # open\n```\n## Fit and transform\nMachine learning tools use fit to learn and transform or predict to apply.\n```python\nclass Centre:\n    def fit(self, data):\n        self.mean = sum(data) / len(data)\n        return self\nprint(Centre().fit([2, 4]).mean)   # 3.0\n```\n## When not to use a class\nIf nothing needs to be remembered, a function is enough.\n```python\ndef total(qty, price):\n    return qty * price\nprint(total(2, 8))   # 16\n```\n## Common mistakes\n- Forgetting self in a method.\n## Interview angle\nA class is the plan. An instance is one object made from it.",
    "lang": "python",
    "code": "from dataclasses import dataclass\n\nclass MeanFiller:\n    def fit(self, values):\n        known = [v for v in values if v is not None]\n        self.mean_ = sum(known) / len(known)\n        return self\n    def transform(self, values):\n        return [self.mean_ if v is None else v for v in values]\n\n@dataclass\nclass Order:\n    qty: int\n    price: float\n\nprint(MeanFiller().fit([1, None, 3]).transform([None, 5]))\nprint(Order(2, 8.5))",
    "task": "Write a class Scaler with fit (learn the maximum) and transform (divide by it). Fit on [2,4,8] and transform [4,8].",
@@ -278,12 +318,32 @@
    "run": true,
    "id": "py07",
    "output": "[2.0, 5]\nOrder(qty=2, price=8.5)",
-   "solution_output": "[0.5, 1.0]"
+   "solution_output": "[0.5, 1.0]",
+   "practices": [
+    {
+     "task": "Make a class Product with a name. Create \"tea\" and print its name.",
+     "hint": "Set self.name in __init__.",
+     "solution": "class Product:\n    def __init__(self, name):\n        self.name = name\n\nprint(Product(\"tea\").name)",
+     "output": "tea"
+    },
+    {
+     "task": "Make a class Basket with add(price) and total(). Add 3 and 8, then print the total.",
+     "hint": "Start with an empty list in __init__.",
+     "solution": "class Basket:\n    def __init__(self):\n        self.prices = []\n    def add(self, price):\n        self.prices.append(price)\n    def total(self):\n        return sum(self.prices)\n\nb = Basket()\nb.add(3)\nb.add(8)\nprint(b.total())",
+     "output": "11"
+    },
+    {
+     "task": "Stock control: class Stock starts with 10 units. sell(n) refuses to go below 0. Sell 4, then 9, and print what is left.",
+     "hint": "Check n against units before you subtract.",
+     "solution": "class Stock:\n    def __init__(self, units):\n        self.units = units\n    def sell(self, n):\n        if n <= self.units:\n            self.units -= n\n\ns = Stock(10)\ns.sell(4)\ns.sell(9)\nprint(s.units)",
+     "output": "6"
+    }
+   ]
   },
   {
    "title": "Iterators and generators",
    "level": 2,
-   "text": "## One item at a time\nAn **iterable** can be looped over. An **iterator** produces the next item on demand and remembers its place. for loops call this machinery for you.\n\n## Generators\nA function with **yield** is a generator. Calling it runs nothing yet. Each request runs until the next yield, hands back a value and pauses.\n\n```\ndef read_big(path):\n    with open(path) as f:\n        for line in f:\n            yield line.rstrip()\n```\n\n## Why it matters\nMemory stays small however large the input is. You can chain generators into a pipeline: read, parse, filter, aggregate. Each row flows through all stages before the next is read.\n\n## Laziness\nNothing happens until something consumes the generator, such as sum, list or a for loop. This is the same idea as lazy evaluation in Spark.\n\n## One pass only\nAfter a generator is exhausted it is empty. If you need the data twice, store it in a list or create the generator again.\n\n## Batching\nYielding lists of a fixed size lets you insert into a database or call an API in chunks. itertools.islice takes slices from any iterator.\n\n## Common mistakes\n- Calling len on a generator. It has no length.\n- Turning a huge generator into a list, which defeats the point.\n\n## Interview angle\nBe ready to explain yield versus return: return ends the function, yield pauses it. A common task is to process a file too large for memory.",
+   "text": "## One item at a time\nAn **iterator** gives the next item only when you ask. A for loop asks for you.\n```python\nit = iter([\"a\", \"b\"])\nprint(next(it), next(it))   # a b\n```\n## Generators\nA function with **yield** is a generator. It gives one value, then waits.\n```python\ndef count_to(n):\n    for i in range(1, n + 1):\n        yield i\n\nprint(list(count_to(3)))   # [1, 2, 3]\n```\n## Save memory\nA generator does not keep all the data. This helps with files too big for memory.\n```python\ntotal = sum(x for x in range(1_000_000))\nprint(total)   # 499999500000\n```\n## Lazy work\n**Lazy** means nothing runs until someone asks. Spark works the same way.\n```python\ndef noisy():\n    print(\"working\")\n    yield 1\ng = noisy()        # nothing prints yet\nprint(next(g))     # working, then 1\n```\n## Only once\nAfter a generator is used up, it is empty.\n```python\ng = (x for x in [1, 2])\nprint(list(g), list(g))   # [1, 2] []\n```\n## Batches\nA **batch** is a small group. Send big data to a database in batches.\n```python\ndata = [1, 2, 3, 4, 5]\nprint([data[i:i + 2] for i in range(0, len(data), 2)])   # [[1, 2], [3, 4], [5]]\n```\n## Common mistakes\n- A generator has no len().\n## Interview angle\nreturn ends a function. yield pauses it.",
    "lang": "python",
    "code": "def parse(lines):\n    for line in lines:\n        city, amount = line.split(\",\")\n        yield city, float(amount)\n\ndef large(records, limit):\n    for city, amount in records:\n        if amount >= limit:\n            yield city, amount\n\nlines = [\"Nairobi,17\", \"Arusha,12\", \"Kampala,42\"]\npipeline = large(parse(lines), 15)\nprint(list(pipeline))\nprint(list(pipeline))   # already used up",
    "task": "Write a generator batches(items, n) yielding lists of size n; print all batches of [1,2,3,4,5] with n=2.",
@@ -306,12 +366,32 @@
    "run": true,
    "id": "py08",
    "output": "[('Nairobi', 17.0), ('Kampala', 42.0)]\n[]",
-   "solution_output": "[[1, 2], [3, 4], [5]]"
+   "solution_output": "[[1, 2], [3, 4], [5]]",
+   "practices": [
+    {
+     "task": "Write a generator that yields \"a\", \"b\", \"c\". Print them as a list.",
+     "hint": "Use yield three times.",
+     "solution": "def letters():\n    yield \"a\"\n    yield \"b\"\n    yield \"c\"\n\nprint(list(letters()))",
+     "output": "['a', 'b', 'c']"
+    },
+    {
+     "task": "Write a generator evens(n) for even numbers up to n. Print the sum up to 10.",
+     "hint": "range(2, n + 1, 2).",
+     "solution": "def evens(n):\n    for i in range(2, n + 1, 2):\n        yield i\n\nprint(sum(evens(10)))",
+     "output": "30"
+    },
+    {
+     "task": "A log has lines [\"ok\",\"error\",\"ok\",\"error\"]. Use a generator to yield only errors, and print how many.",
+     "hint": "sum(1 for _ in errors(lines)).",
+     "solution": "def errors(lines):\n    for line in lines:\n        if line == \"error\":\n            yield line\n\nprint(sum(1 for _ in errors([\"ok\", \"error\", \"ok\", \"error\"])))",
+     "output": "2"
+    }
+   ]
   },
   {
    "title": "NumPy arrays",
    "level": 2,
-   "text": "## Why NumPy\nA NumPy **array** stores numbers of one type in one block of memory. Operations run in compiled code, often tens of times faster than Python loops. pandas and scikit-learn are built on it.\n\n## Shape and dtype\na.shape gives the size of each dimension; a.dtype gives the type. A table of 100 rows and 3 columns has shape (100, 3).\n\n## Vectorisation\na * 2, a + b and np.log(a) apply to every element without a loop.\n\n## Broadcasting\nArrays of different shapes combine when their trailing dimensions match or are 1. Subtracting a row of column means from a table centres every column at once.\n\n## Indexing\n- a[0, 1] row 0, column 1.\n- a[:, 0] the whole first column.\n- a[a > 5] a **boolean mask** that selects matching elements.\n\nSlices are **views**: changing a slice changes the original. Use copy() to be independent.\n\n## Aggregating by axis\naxis=0 works down the rows, giving one value per column. axis=1 works across, giving one per row.\n\n## Missing values\nnp.nan marks a missing float. It is not equal to anything, including itself; use np.isnan and np.nanmean.\n\n## Randomness\nrng = np.random.default_rng(42) gives reproducible random numbers. Always set a seed in experiments.\n\n## Common mistakes\n- Using * expecting matrix multiplication. Use @.\n- Integer arrays truncating decimals on assignment.\n\n## Interview angle\nExplain broadcasting and why vectorised code is faster.",
+   "text": "## What NumPy is\nA **NumPy array** is a fast list of numbers of one type.\n```python\nimport numpy as np\na = np.array([1, 2, 3])\nprint(a * 2)   # [2 4 6]\n```\n## Shape and type\n**shape** is the size. **dtype** is the kind of number.\n```python\nimport numpy as np\nt = np.array([[1, 2, 3], [4, 5, 6]])\nprint(t.shape)   # (2, 3)\n```\n## Pick values\nUse [row, column]. A colon means all.\n```python\nimport numpy as np\nt = np.array([[1, 2], [3, 4]])\nprint(t[0, 1], t[:, 0])   # 2 [1 3]\n```\n## Filter with a test\nA **mask** is a list of True and False. It keeps the True places.\n```python\nimport numpy as np\na = np.array([3, 8, 12])\nprint(a[a > 5])   # [ 8 12]\n```\n## Across or down\naxis=0 goes down the rows. axis=1 goes across.\n```python\nimport numpy as np\nt = np.array([[1, 2], [3, 4]])\nprint(t.sum(axis=0))   # [4 6]\n```\n## Missing values\n**nan** means a missing number. Use nanmean to skip it.\n```python\nimport numpy as np\nprint(np.nanmean([2.0, np.nan, 4.0]))   # 3.0\n```\n## Random with a seed\nA **seed** makes random numbers repeat, so others can check your work.\n```python\nimport numpy as np\nrng = np.random.default_rng(42)\nprint(rng.integers(0, 10, 3))\n```\n## Common mistakes\n- A slice is a view. Changing it changes the original. Use copy().\n## Interview angle\nArrays are fast because the loop runs in compiled code.",
    "lang": "python",
    "code": "import numpy as np\nX = np.array([[2, 100], [4, 300], [6, 200]], dtype=float)\nprint(X.shape)\nprint(X.mean(axis=0))\nZ = (X - X.mean(axis=0)) / X.std(axis=0)   # broadcasting\nprint(Z.round(2))\nprint(X[X[:, 1] > 150])",
    "task": "For a = np.arange(1, 11), print the sum of the even values and the array divided by its maximum.",
@@ -334,12 +414,32 @@
    "run": true,
    "id": "py09",
    "output": "(3, 2)\n[  4. 200.]\n[[-1.22 -1.22]\n [ 0.    1.22]\n [ 1.22  0.  ]]\n[[  4. 300.]\n [  6. 200.]]",
-   "solution_output": "30\n[0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1. ]"
+   "solution_output": "30\n[0.1 0.2 0.3 0.4 0.5 0.6 0.7 0.8 0.9 1. ]",
+   "practices": [
+    {
+     "task": "Make an array 1 to 5 and print it multiplied by 3.",
+     "hint": "np.arange(1, 6).",
+     "solution": "import numpy as np\n\nprint(np.arange(1, 6) * 3)",
+     "output": "[ 3  6  9 12 15]"
+    },
+    {
+     "task": "For prices [5, 20, 8, 40], print the prices above the average.",
+     "hint": "a[a > a.mean()].",
+     "solution": "import numpy as np\n\na = np.array([5, 20, 8, 40])\nprint(a[a > a.mean()])",
+     "output": "[20 40]"
+    },
+    {
+     "task": "Sales for 2 shops over 3 days are [[5,7,6],[9,4,8]]. Print each shop's total, then the best day's total.",
+     "hint": "axis=1 for shops, axis=0 for days.",
+     "solution": "import numpy as np\n\nsales = np.array([[5, 7, 6], [9, 4, 8]])\nprint(sales.sum(axis=1))\nprint(sales.sum(axis=0).max())",
+     "output": "[18 21]\n14"
+    }
+   ]
   },
   {
    "title": "pandas: Series and DataFrames",
    "level": 1,
-   "text": "## The tables of Python\nA **Series** is one labelled column. A **DataFrame** is a table of Series sharing an **index**, the row labels.\n\n## Creating and loading\n```\ndf = pd.DataFrame({\"city\": [\"a\"], \"qty\": [1]})\ndf = pd.read_csv(\"orders.csv\")\n```\n\nThere are also readers for Excel, JSON, Parquet and SQL.\n\n## First look, every time\n- df.head() and df.sample(5)\n- df.shape\n- df.info() for types and missing counts\n- df.describe() for numeric summaries\n- df[\"col\"].value_counts() for categories\n\n## Types\ndtype matters. Numbers read as text sort wrongly and cannot be summed. Fix with pd.to_numeric and pd.to_datetime. errors=\"coerce\" turns bad values into missing ones, which you should then count.\n\n## Columns\ndf[\"revenue\"] = df.qty * df.price creates a column from whole columns at once. assign does the same and returns a new DataFrame, which suits method chaining.\n\n## The index\nOperations between Series align on index labels, not on position. This is powerful, and surprising when indexes differ: you get missing values. reset_index returns to 0, 1, 2.\n\n## Saving\nto_csv(path, index=False) avoids writing an extra unnamed column. Parquet keeps types and is smaller and faster for large data.\n\n## Common mistakes\n- df.column_name fails for names with spaces or names that clash with methods. df[\"name\"] always works.\n- Looping with iterrows, which is slow.\n\n## Interview angle\nKnow the difference between a Series and a DataFrame, and what the index is for.",
+   "text": "## Tables in Python\nA **DataFrame** is a table. A **Series** is one column of it.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"Arusha\", \"Nairobi\"], \"qty\": [2, 5]})\nprint(df)\n```\n## Load a file\nread_csv loads a CSV file into a table.\n```python\nimport pandas as pd, io\ndf = pd.read_csv(io.StringIO(\"item,qty\\ntea,3\\n\"))\nprint(df.shape)   # (1, 2)\n```\n## Look first\nAlways check size, types and missing values before you work.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [2, None, 5]})\nprint(df.head())\nprint(df.isna().sum())   # qty 1\n```\n## Fix types\nNumbers saved as text cannot be added. to_numeric fixes them.\n```python\nimport pandas as pd\ns = pd.to_numeric(pd.Series([\"4\", \"x\"]), errors=\"coerce\")\nprint(s.sum(), s.isna().sum())   # 4.0 1\n```\n## New columns\nYou can work with whole columns at once.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [2], \"price\": [8]})\ndf[\"revenue\"] = df.qty * df.price\nprint(df)\n```\n## The index\nThe **index** is the row label. reset_index gives 0, 1, 2 again.\n```python\nimport pandas as pd\ns = pd.Series([5, 9], index=[\"a\", \"b\"])\nprint(s[\"b\"])   # 9\n```\n## Save\nindex=False stops an extra column in the file.\n```python\nimport pandas as pd\nprint(pd.DataFrame({\"a\": [1]}).to_csv(index=False))\n```\n## Common mistakes\n- Looping over rows is slow. Use whole columns.\n## Interview angle\nA Series is one labelled column. A DataFrame is many.",
    "lang": "python",
    "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"city\": [\"Nairobi\", \"Arusha\", \"Nairobi\"],\n    \"qty\": [2, 3, 1],\n    \"price\": [\"8.5\", \"4\", \"120\"],\n})\ndf[\"price\"] = pd.to_numeric(df[\"price\"])\ndf[\"revenue\"] = df.qty * df.price\nprint(df.to_string(index=False))\nprint(df.shape, df.revenue.sum())\nprint(df.city.value_counts().to_dict())",
    "task": "Build a DataFrame of items [\"a\",\"b\",\"c\"] with units [5,0,9]; add column sold (units > 0) and print it without the index.",
@@ -362,12 +462,32 @@
    "run": true,
    "id": "py10",
    "output": "   city  qty  price  revenue\nNairobi    2    8.5     17.0\n Arusha    3    4.0     12.0\nNairobi    1  120.0    120.0\n(3, 4) 149.0\n{'Nairobi': 2, 'Arusha': 1}",
-   "solution_output": "item  units  sold\n   a      5  True\n   b      0 False\n   c      9  True"
+   "solution_output": "item  units  sold\n   a      5  True\n   b      0 False\n   c      9  True",
+   "practices": [
+    {
+     "task": "Make a table with item [\"tea\",\"rice\"] and price [3,8]. Print its shape.",
+     "hint": "pd.DataFrame with a dictionary.",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"item\": [\"tea\", \"rice\"], \"price\": [3, 8]})\nprint(df.shape)",
+     "output": "(2, 2)"
+    },
+    {
+     "task": "For qty [2,4] and price [10,5], add total and print the table without the index.",
+     "hint": "df.to_string(index=False).",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"qty\": [2, 4], \"price\": [10, 5]})\ndf[\"total\"] = df.qty * df.price\nprint(df.to_string(index=False))",
+     "output": " qty  price  total\n   2     10     20\n   4      5     20"
+    },
+    {
+     "task": "Finance sends amounts [\"100\",\"abc\",\"50\"]. Print the total and the number of bad values.",
+     "hint": "to_numeric with errors=\"coerce\".",
+     "solution": "import pandas as pd\n\ns = pd.to_numeric(pd.Series([\"100\", \"abc\", \"50\"]), errors=\"coerce\")\nprint(int(s.sum()), int(s.isna().sum()))",
+     "output": "150 1"
+    }
+   ]
   },
   {
    "title": "Selecting, filtering and sorting",
    "level": 1,
-   "text": "## Two indexers\n- **loc** selects by label: df.loc[rows, columns].\n- **iloc** selects by position: df.iloc[0:3, 1].\n\nloc includes the end label of a slice; iloc excludes the end position, like Python.\n\n## Boolean filtering\n```\ndf[(df.city == \"Nairobi\") & (df.revenue > 20)]\n```\n\nUse & for and, | for or, ~ for not. Each condition needs brackets. The words and/or do not work on columns.\n\nHelpful tests: isin, between, isna, str.contains. query(\"revenue > 20 and city == 'Nairobi'\") is a readable alternative.\n\n## Sorting\nsort_values by one or several columns, with ascending as a list. nlargest(3, \"revenue\") is a shortcut for top N.\n\n## Assigning safely\nTo change selected rows, use one loc step:\n\n```\ndf.loc[df.qty < 0, \"qty\"] = 0\n```\n\nChained selection such as df[df.qty < 0][\"qty\"] = 0 changes a temporary copy and leaves your data as it was. pandas warns about this.\n\n## Method chaining\nquery, assign, sort_values and head can be chained inside brackets, one per line. It reads as a sequence of steps and avoids many temporary variables.\n\n## Common mistakes\n- Using and instead of &.\n- Filtering on text with stray spaces or different case.\n- Assuming a filtered frame keeps 0,1,2 labels. It keeps the old ones.\n\n## Interview angle\nExplain loc versus iloc, and why chained assignment is unsafe.",
+   "text": "## loc and iloc\n**loc** picks by label. **iloc** picks by position.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [2, 5]}, index=[\"a\", \"b\"])\nprint(df.loc[\"b\", \"qty\"], df.iloc[0, 0])   # 5 2\n```\n## Filter rows\nPut a test inside the square brackets.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [2, 5, 9]})\nprint(df[df.qty > 4])\n```\n## Two tests\nUse & for and, | for or. Put each test in brackets.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"city\": [\"Arusha\", \"Nairobi\"], \"qty\": [7, 2]})\nprint(df[(df.city == \"Arusha\") & (df.qty > 3)])\n```\n## Helpful tests\nisin checks a list. between includes both ends.\n```python\nimport pandas as pd\ns = pd.Series([1, 5, 9])\nprint(s.between(2, 9).sum())   # 2\n```\n## Sort\nsort_values puts rows in order. nlargest gives the top ones.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [2, 9, 5]})\nprint(df.sort_values(\"qty\", ascending=False))\n```\n## Change selected rows\nUse one loc step. Two steps may change only a copy.\n```python\nimport pandas as pd\ndf = pd.DataFrame({\"qty\": [-1, 4]})\ndf.loc[df.qty < 0, \"qty\"] = 0\nprint(df.qty.tolist())   # [0, 4]\n```\n## Common mistakes\n- Using and instead of &.\n## Interview angle\nloc includes the last label of a slice. iloc does not include the last position.",
    "lang": "python",
    "code": "import pandas as pd\ndf = pd.DataFrame({\n    \"order\": [1, 2, 3, 4],\n    \"city\": [\"Nairobi\", \"Dar\", \"Nairobi\", \"Arusha\"],\n    \"revenue\": [17, 120, 30, 12],\n})\nsel = df.loc[(df.city == \"Nairobi\") & (df.revenue > 20), [\"order\", \"revenue\"]]\nprint(sel.to_string(index=False))\ndf.loc[df.revenue < 15, \"city\"] = \"Other\"\nprint(df.nlargest(2, \"revenue\").to_string(index=False))\nprint(df.city.tolist())",
    "task": "From the same kind of table of names [\"x\",\"y\",\"z\"] and scores [55,82,91], print rows with score between 60 and 95, highest first.",
@@ -390,7 +510,27 @@
    "run": true,
    "id": "py11",
    "output": " order  revenue\n     3       30\n order    city  revenue\n     2     Dar      120\n     3 Nairobi       30\n['Nairobi', 'Dar', 'Nairobi', 'Other']",
-   "solution_output": "name  score\n   z     91\n   y     82"
+   "solution_output": "name  score\n   z     91\n   y     82",
+   "practices": [
+    {
+     "task": "For qty [3, 8, 1], print the values above 2 as a list.",
+     "hint": "df[df.qty > 2].",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"qty\": [3, 8, 1]})\nprint(df[df.qty > 2].qty.tolist())",
+     "output": "[3, 8]"
+    },
+    {
+     "task": "For items [\"a\",\"b\",\"c\"] and price [30,10,20], print the items from cheapest up.",
+     "hint": "sort_values(\"price\").",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"item\": [\"a\", \"b\", \"c\"], \"price\": [30, 10, 20]})\nprint(df.sort_values(\"price\")[\"item\"].tolist())",
+     "output": "['b', 'c', 'a']"
+    },
+    {
+     "task": "Sales wants Nairobi orders over 20: cities [\"Nairobi\",\"Arusha\",\"Nairobi\"], totals [50,90,10]. Print the matching totals.",
+     "hint": "Two tests with &.",
+     "solution": "import pandas as pd\n\ndf = pd.DataFrame({\"city\": [\"Nairobi\", \"Arusha\", \"Nairobi\"], \"total\": [50, 90, 10]})\nprint(df.loc[(df.city == \"Nairobi\") & (df.total > 20), \"total\"].tolist())",
+     "output": "[50]"
+    }
+   ]
   },
   {
    "title": "Cleaning data with pandas",

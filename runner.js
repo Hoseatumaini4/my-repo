@@ -29,7 +29,7 @@ onmessage = async ({ data: { code, files } }) => {
     py.setStdout({ batched: s => out += s + '\\n' });
     py.setStderr({ batched: () => {} });
     postMessage({ status: 'Loading packages…' });
-    await py.loadPackagesFromImports(code);
+    await py.loadPackagesFromImports(code, { messageCallback: () => {} });
     await py.runPythonAsync("import os; os.environ['MPLBACKEND']='Agg'");
     postMessage({ status: 'Running…' });
     for (const [name, text] of Object.entries(files || {})) py.FS.writeFile(name, text);
