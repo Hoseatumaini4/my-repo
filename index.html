@@ -21,7 +21,7 @@
 <div class="work">
 <section>
 <h2 id="title"></h2><div class="note" id="meta"></div>
-<details id="ld" open><summary>1. Study the idea</summary><div id="lesson" class="lesson"></div></details>
+<details id="ld" open><summary>1. Study the idea</summary><div id="mydata" class="cell" hidden><div class="row"><b>Your data</b><label class="btn" for="md-import">Import a file</label><input id="md-import" type="file" accept=".csv,.tsv,.txt,.json" multiple class="sr"><select id="md-file" aria-label="Which file to use"></select></div><div id="md-hint" class="note"></div><div id="md-note" class="bad" role="alert"></div></div><div id="lesson" class="lesson"></div></details>
 <h2 style="font-size:15px;margin-top:14px">2. Write the code</h2>
 <div id="parts" class="row" hidden></div>
 <p id="task"></p>
@@ -30,7 +30,7 @@
 <label class="note" for="code">Your code</label>
 <div class="ed"><pre id="ghost" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
 <div class="note" id="keys">Tab fills the next word. Enter keeps the indent. Press Esc to leave the box.</div>
-<div class="row"><button id="run" class="pri">Run SQL</button><button id="halt" hidden>Stop run</button><button id="check" class="pri">Check with tutor</button><button id="again">Clear and rewrite</button><button id="mark">Mark as done</button><button id="dl">Download practice file</button></div>
+<div class="row"><button id="run" class="pri">Run SQL</button><button id="halt" hidden>Stop run</button><button id="check" class="pri">Check with tutor</button><button id="again">Clear and rewrite</button><button id="md-use">Use my file</button><button id="mark">Mark as done</button><button id="dl">Download practice file</button></div>
 <div class="note" id="where"></div>
 <div id="out" aria-live="polite"></div>
 <details id="expd"><summary>Expected output</summary><pre id="exp"></pre></details>
@@ -151,7 +151,7 @@ function open(e){
  $('where').textContent=kind==='sql'?'Runs right here in SQLite.':kind?'Runs right here in your browser. The first run downloads '+(kind==='r'?'R':'Python')+', so it needs a connection.':'This one needs a real machine or service. Run it in the work environment (see the Job tab).';
  if(e.book){view();$('data').textContent=isSql?D.sqlset:'Each example includes its own data.'}
  $('mark').textContent=prog[e.id]?.done?'Mark as not done':'Mark as done';
- drawChat();nav();if(page==='learn')store.set('lab_last',e.id);
+ drawChat();nav();if(window.myData)myData();if(page==='learn')store.set('lab_last',e.id);
 }
 function setDone(v){prog[cur.id]={...prog[cur.id],[field()]:$('code').value,done:v,doneAt:v?prog[cur.id]?.doneAt||today():null};persist(cur.id);$('mark').textContent=v?'Mark as not done':'Mark as done';parts(cur);nav()}
 function table(r){const w=el('div',null,'tw'),t=el('table'),h=el('tr');r.columns.forEach(c=>h.append(el('th',c)));t.append(h);r.values.slice(0,100).forEach(v=>{const tr=el('tr');v.forEach(x=>tr.append(el('td',x===null?'NULL':x)));t.append(tr)});w.append(t);return w}
@@ -160,23 +160,24 @@ async function runAny(){
  const ex=cur,m=mode,o=$('out'),note=el('p','Starting…','note');o.replaceChildren(note);
  const code=ex.book?$('code').value:(ex.setup||'')+'\n'+$('code').value;
  $('run').disabled=true;$('halt').hidden=false;
- const r=await runCode(kind,code,t=>note.textContent=t);
+ const r=await runCode(kind,code,t=>note.textContent=t,files);
  $('run').disabled=false;$('halt').hidden=true;if(cur!==ex){o.replaceChildren();return}
- const want=ex.exp||'',ok=!r.error&&want&&sameOutput(r.out,want);
+ const mine=usesMine(kind,$('code').value),want=mine?'':ex.exp||'',ok=!r.error&&want&&sameOutput(r.out,want);
  o.replaceChildren();
  if(r.error)o.append(el('p','The code stopped with an error.','bad'),el('pre',r.error));
  else if(want)o.append(el('p',ok?'Matches the expected output.':'It ran, but the output differs from the expected output.',ok?'ok':'bad'));
  if(r.out)o.append(el('pre',r.out));
  r.plots.forEach(p=>{const i=el('img');i.src='data:image/png;base64,'+p;i.alt='Plot from your code';i.style.maxWidth='100%';o.append(i)});
  lastRun=r.error?'error: '+r.error.slice(-600):(ok?'matched':'output: ')+r.out.slice(0,800);
- track_run(ex,!!ok);
+ track_run(ex,mine?!r.error:!!ok);
  if(ok&&m==='own')setDone(true);
 }
 async function runSQL(){
  const o=$('out');o.replaceChildren();
  try{SQL=SQL||await initSqlJs()}catch(e){o.append(el('p','The SQL engine did not load. Reload the page to try again.','bad'));return}
- const exec=q=>{const db=new SQL.Database();try{db.run(D.sqlset);const r=db.exec(q);return r[r.length-1]||{columns:[],values:[]}}finally{db.close()}};
- try{const got=exec($('code').value),want=exec(target());
+ const exec=q=>{const db=new SQL.Database();try{db.run(D.sqlset);fillDatabase(db);const r=db.exec(q);return r[r.length-1]||{columns:[],values:[]}}finally{db.close()}};
+ try{if(usesMine('sql',$('code').value)){o.append(table(exec($('code').value)));track_run(cur,true);return}
+  const got=exec($('code').value),want=exec(target());
   const n=r=>JSON.stringify(r.values.map(v=>v.map(x=>typeof x==='number'?Math.round(x*1e6)/1e6:x)));
   const ok=n(got)===n(want);
   o.append(el('p',ok?'Correct. Your rows match the solution.':got.values.length?'Not yet. Your rows or their order differ from the expected result.':'Your query returned no rows.',ok?'ok':'bad'),table(got));

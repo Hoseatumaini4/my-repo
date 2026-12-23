@@ -37,8 +37,8 @@ function codeCell(kind, original) {
   const go = async () => {
     if (run.disabled) return;
     run.disabled = true; stop.hidden = kind === 'sql'; out.replaceChildren(el('p', 'Starting…', 'note'));
-    const r = kind === 'sql' ? await runSqlOn(code.value, db => db.run(D.sqlset))
-      : await runCode(kind, code.value, t => out.firstChild && (out.firstChild.textContent = t));
+    const r = kind === 'sql' ? await runSqlOn(code.value, db => { db.run(D.sqlset); fillDatabase(db); })
+      : await runCode(kind, code.value, t => out.firstChild && (out.firstChild.textContent = t), files);
     run.disabled = false; stop.hidden = true; showResult(out, r);
     track_run(cur, !r.error);
   };
@@ -50,7 +50,9 @@ function codeCell(kind, original) {
   };
   run.onclick = go; stop.onclick = () => stopCode();
   reset.onclick = () => { code.value = original; fit(); out.replaceChildren(); };
-  bar.append(run, stop, reset, el('span', ({ python: 'Python', r: 'R', sql: 'SQL' })[kind] + ' · change it and run again', 'note'));
+  const mine = el('button', 'Use my file');
+  mine.onclick = () => { if (!chosen()) return noFile(); code.value = withMyFile(kind, code.value); fit(); code.focus(); };
+  bar.append(run, stop, reset, mine, el('span', ({ python: 'Python', r: 'R', sql: 'SQL' })[kind] + ' · change it and run again', 'note'));
   box.append(code, bar, out);
   return box;
 }
@@ -58,6 +60,10 @@ function codeCell(kind, original) {
 /* ---------- Playground ---------- */
 let files = store.get('lab_files', {}), lang = store.get('lab_lang', 'python'), lastTable = null;
 
+function separator(text, name) {
+  const first = text.split('\n')[0];
+  return /\.tsv$/i.test(name) || first.includes('\t') ? '\\t' : first.includes(';') && !first.includes(',') ? ';' : ',';
+}
 function parseTable(text, name) {
   if (/\.json$/i.test(name)) {
     let data = JSON.parse(text);
@@ -65,7 +71,7 @@ function parseTable(text, name) {
     const columns = [...new Set(data.flatMap(r => Object.keys(r)))];
     return { columns, values: data.map(r => columns.map(c => r[c] === undefined ? null : typeof r[c] === 'object' && r[c] !== null ? JSON.stringify(r[c]) : r[c])) };
   }
-  const sep = /\.tsv$/i.test(name) || text.split('\n')[0].includes('\t') ? '\t' : text.split('\n')[0].includes(';') && !text.split('\n')[0].includes(',') ? ';' : ',';
+  const s = separator(text, name), sep = s === '\\t' ? '\t' : s;
   const rows = [[]]; let cell = '', quoted = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
@@ -80,15 +86,26 @@ function parseTable(text, name) {
   return { columns: columns.map(c => c.trim()), values: values.map(r => columns.map((_, i) => r[i] === undefined || r[i] === '' ? null : r[i])) };
 }
 const tableName = file => file.replace(/\.[^.]*$/, '').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^(\d)/, 't_$1') || 'data';
+// Table name for each file. It never takes the name of a lesson table.
+function sqlNames() {
+  const taken = new Set([...D.sqlset.matchAll(/create\s+table\s+(\w+)/gi)].map(m => m[1].toLowerCase())), names = {};
+  for (const file of Object.keys(files)) {
+    let n = tableName(file);
+    while (taken.has(n)) n += '_mine';
+    taken.add(n); names[file] = n;
+  }
+  return names;
+}
 function fillDatabase(db) {
   const q = s => '"' + String(s).replace(/"/g, '""') + '"';
+  const table_for = sqlNames();
   for (const [file, text] of Object.entries(files)) {
     const t = parseTable(text, file);
     const seen = new Set(), names = t.columns.map((c, i) => { let n = c || 'column' + (i + 1); while (seen.has(n.toLowerCase())) n += '_'; seen.add(n.toLowerCase()); return n; });
     // A column is a number only if every filled value is one. Codes like 007 stay text.
     const numeric = names.map((_, i) => t.values.every(r => r[i] === null || /^-?(0|[1-9]\d*)(\.\d+)?$/.test(String(r[i]).trim())));
-    db.run(`CREATE TABLE ${q(tableName(file))} (${names.map((n, i) => q(n) + (numeric[i] ? ' NUMERIC' : ' TEXT')).join(', ')})`);
-    const ins = db.prepare(`INSERT INTO ${q(tableName(file))} VALUES (${names.map(() => '?').join(',')})`);
+    db.run(`CREATE TABLE ${q(table_for[file])} (${names.map((n, i) => q(n) + (numeric[i] ? ' NUMERIC' : ' TEXT')).join(', ')})`);
+    const ins = db.prepare(`INSERT INTO ${q(table_for[file])} VALUES (${names.map(() => '?').join(',')})`);
     t.values.forEach(r => ins.run(r.map(v => typeof v === 'boolean' ? Number(v) : v)));
     ins.free();
   }
@@ -107,32 +124,32 @@ const SAMPLE = `order_id,city,product,qty,price,order_date
 function starter() {
   const file = Object.keys(files)[0];
   if (!file) return { python: 'print("Import a file, or load the sample data.")\n', r: 'print("Import a file, or load the sample data.")\n', sql: "SELECT 'Import a file, or load the sample data.' AS message;\n" }[lang];
-  const json = /\.json$/i.test(file), sep = /\.tsv$/i.test(file) ? '\\t' : ',';
-  if (lang === 'sql') return `SELECT * FROM ${tableName(file)} LIMIT 10;\n`;
+  const json = /\.json$/i.test(file), sep = separator(files[file], file);
+  if (lang === 'sql') return `SELECT * FROM ${sqlNames()[file]} LIMIT 10;\n`;
   if (lang === 'r') return json ? `# JSON is easiest in Python or SQL\nprint(readLines("${file}", n = 5))\n`
     : `df <- read.csv("${file}", sep = "${sep}")\nprint(head(df))\nstr(df)\nprint(colSums(is.na(df)))\n`;
-  return `import pandas as pd\n\ndf = pd.read_${json ? 'json' : 'csv'}("${file}"${sep === ',' || json ? '' : ', sep="\\t"'})\nprint(df.head())\nprint(df.dtypes)\nprint(df.isna().sum())\n`;
+  return `import pandas as pd\n\ndf = pd.read_${json ? 'json' : 'csv'}("${file}"${sep === ',' || json ? '' : `, sep="${sep}"`})\nprint(df.head())\nprint(df.dtypes)\nprint(df.isna().sum())\n`;
 }
 const draftKey = () => 'lab_draft_' + lang;
 function saveFiles() {
-  try { localStorage.setItem('lab_files', JSON.stringify(files)); $('p-note').textContent = ''; }
-  catch { $('p-note').textContent = 'This data is too big to keep. It stays only until you close the app.'; }
+  try { localStorage.setItem('lab_files', JSON.stringify(files)); note(''); }
+  catch { note('This data is too big to keep. It stays only until you close the app.'); }
 }
 function addFile(name, text) {
   name = name.replace(/[^\w.\-]+/g, '_');
   if (!/\.(csv|tsv|txt|json)$/i.test(name)) name += '.csv';
   try { if (!parseTable(text, name).columns.length) throw 0; }
-  catch { $('p-note').textContent = `${name} could not be read as a table. Use CSV, TSV or JSON.`; return; }
+  catch { note(`${name} could not be read as a table. Use CSV, TSV or JSON.`); return; }
   const first = !Object.keys(files).length;
-  files[name] = text; saveFiles();
+  files[name] = text; myFile = name; saveFiles();
   if (first) ['python', 'r', 'sql'].forEach(l => store.del('lab_draft_' + l));
-  playground();
+  playground(); myData();
 }
 function playground() {
   $('p-files').replaceChildren(...Object.entries(files).map(([name, text]) => {
-    const d = el('details'), t = parseTable(text, name), head = el('summary', `${name}: ${t.values.length} rows, ${t.columns.length} columns · SQL table "${tableName(name)}"`);
+    const d = el('details'), t = parseTable(text, name), head = el('summary', `${name}: ${t.values.length} rows, ${t.columns.length} columns · SQL table "${sqlNames()[name]}"`);
     const remove = el('button', 'Remove');
-    remove.onclick = () => { delete files[name]; saveFiles(); playground(); };
+    remove.onclick = () => { delete files[name]; saveFiles(); playground(); myData(); };
     d.append(head, table({ columns: t.columns, values: t.values.slice(0, 5) }), remove);
     return d;
   }));
@@ -158,13 +175,55 @@ async function playRun() {
 function download_text(name, text) {
   const a = el('a'); a.href = URL.createObjectURL(new Blob([text])); a.download = name; a.click();
 }
+async function importFiles(e) {
+  for (const f of e.target.files) {
+    if (f.size > 5e6) note(`${f.name} is over 5 MB. Use a smaller file or the Codespaces environment.`);
+    else addFile(f.name, (await f.text()).replace(/^\uFEFF/, ''));
+  }
+  e.target.value = '';
+}
+
+/* ---------- Your data inside the lessons ---------- */
+let myFile = null;
+function note(msg) { $('p-note').textContent = msg; $('md-note').textContent = msg; }
+const chosen = () => files[myFile] !== undefined ? myFile : Object.keys(files)[0];
+function myData() {
+  const names = Object.keys(files), pick = $('md-file');
+  $('mydata').hidden = $('md-use').hidden = !(cur && runKind(cur));
+  pick.replaceChildren(...names.map(n => { const o = el('option', n); o.value = n; return o; }));
+  if (names.length) pick.value = chosen();
+  pick.hidden = !names.length;
+  $('md-hint').textContent = names.length
+    ? 'Press “Use my file” under any code box.' + (runKind(cur) === 'sql' ? ` SQL table name: ${sqlNames()[chosen()]}.` : '')
+    : 'Import a file to practise this lesson on your own data.';
+}
+// Code that loads the chosen file, in the language of the code box.
+function loadCode(kind, file) {
+  const json = /\.json$/i.test(file), sep = separator(files[file], file);
+  if (kind === 'sql') return `SELECT * FROM ${sqlNames()[file]} LIMIT 10;`;
+  if (kind === 'r') return json ? `print(readLines("${file}", n = 5))` : `my_data <- read.csv("${file}", sep = "${sep}")\nprint(head(my_data))`;
+  return json ? `import json\nwith open("${file}") as f:\n    my_data = json.load(f)\nprint(my_data[:3])`
+    : `import csv\nwith open("${file}", newline="") as f:\n    my_data = list(csv.DictReader(f, delimiter="${sep}"))\nprint(len(my_data), "rows")\nprint(my_data[:3])`;
+}
+function withMyFile(kind, code) {
+  let start = code.replace(/\s+$/, '');
+  if (kind === 'sql' && start && !start.endsWith(';')) start += '\n;';
+  return (start ? start + '\n\n' : '') + loadCode(kind, chosen()) + '\n';
+}
+// True when the code reads an imported file, so there is no expected answer to compare with.
+function usesMine(kind, code) {
+  return kind === 'sql' ? Object.values(sqlNames()).some(n => new RegExp(`\\b${n}\\b`, 'i').test(code))
+    : Object.keys(files).some(f => code.includes(`"${f}"`) || code.includes(`'${f}'`));
+}
+const noFile = () => { note('Import a file first.'); $('ld').open = true; $('mydata').scrollIntoView({ block: 'center' }); };
+
 function wirePlayground() {
-  $('p-file').onchange = async e => {
-    for (const f of e.target.files) {
-      if (f.size > 5e6) $('p-note').textContent = `${f.name} is over 5 MB. Use a smaller file or the Codespaces environment.`;
-      else addFile(f.name, (await f.text()).replace(/^\uFEFF/, ''));
-    }
-    e.target.value = '';
+  $('p-file').onchange = $('md-import').onchange = importFiles;
+  $('md-file').onchange = e => { myFile = e.target.value; myData(); };
+  $('md-use').onclick = () => {
+    if (!chosen()) return noFile();
+    if (mode !== 'own') setMode('own');
+    $('code').value = withMyFile(runKind(cur), $('code').value); edited(); $('code').focus();
   };
   $('p-sample').onclick = () => addFile('sales.csv', SAMPLE);
   $('p-link').onsubmit = async e => {
