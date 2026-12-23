@@ -49,7 +49,7 @@ async function api(path, opts = {}) {
 }
 function signOut() {
   flush();
-  [SESSION, 'lab', 'lab_queue', 'lab_dirty', 'lab_last', 'lab_visit'].forEach(store.del);
+  [SESSION, 'lab', 'lab_queue', 'lab_dirty', 'lab_last', 'lab_visit', 'lab_files', 'lab_draft_python', 'lab_draft_r', 'lab_draft_sql'].forEach(store.del);
   location.reload();
 }
 
@@ -73,6 +73,7 @@ function visitId() {
 }
 function here() {
   if (page === 'learn' && cur) return { p_item: cur.id, p_course: cur.track, p_title: cur.title };
+  if (page === 'play') return { p_item: 'play', p_course: 'Playground', p_title: 'My own data' };
   const name = { home: 'Home', job: 'Job tickets', reports: 'Reports' }[page] || 'Home';
   return { p_item: page, p_course: 'App pages', p_title: name };
 }
@@ -116,11 +117,12 @@ function track_run(e, ok) {
 const clock = s => s < 60 ? `${Math.round(s)} sec` : s < 3600 ? `${Math.round(s / 60)} min` : `${Math.floor(s / 3600)} h ${Math.round(s % 3600 / 60)} min`;
 function go(v) {
   flush(); page = v;
-  ['home', 'learn', 'job', 'reports'].forEach(n => $('v-' + n).hidden = n !== v);
+  ['home', 'learn', 'play', 'job', 'reports'].forEach(n => $('v-' + n).hidden = n !== v);
   document.querySelectorAll('.tabs button').forEach(b => b.toggleAttribute('aria-current', false));
   document.querySelector(`.tabs [data-v="${v}"]`).setAttribute('aria-current', 'page');
   if (v === 'home') home();
   if (v === 'reports') report();
+  if (v === 'play') playground();
   if (v === 'learn') ghost();
   scrollTo(0, 0);
 }

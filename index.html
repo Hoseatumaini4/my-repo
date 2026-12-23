@@ -8,7 +8,7 @@
 <button id="login-btn" class="pri">Sign in</button><div id="login-note" class="bad" role="alert"></div><button type="button" id="swap" class="link">New here? Create an account</button></form></div>
 <div id="app" hidden>
 <header class="bar"><div><h1>Data Skills Lab</h1>
-<nav class="tabs"><button data-v="home">Home</button><button data-v="learn">Learn</button><button data-v="job">Job</button><button data-v="reports">Reports</button></nav></div></header>
+<nav class="tabs"><button data-v="home">Home</button><button data-v="learn">Learn</button><button data-v="play">Playground</button><button data-v="job">Job</button><button data-v="reports">Reports</button></nav></div></header>
 <div class="wrap">
 <div id="v-home">
 <div class="card hero"><div><span class="note">Continue where you left off</span><h2 id="resume-title"></h2><div class="note" id="h-week"></div></div><button id="resume" class="pri">Continue</button></div>
@@ -30,7 +30,7 @@
 <label class="note" for="code">Your code</label>
 <div class="ed"><pre id="ghost" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
 <div class="note" id="keys">Tab fills the next word. Enter keeps the indent. Press Esc to leave the box.</div>
-<div class="row"><button id="run" class="pri">Run SQL</button><button id="halt" hidden>Stop run</button><button id="check" class="pri">Check with tutor</button><button id="mark">Mark as done</button><button id="dl">Download practice file</button></div>
+<div class="row"><button id="run" class="pri">Run SQL</button><button id="halt" hidden>Stop run</button><button id="check" class="pri">Check with tutor</button><button id="again">Clear and rewrite</button><button id="mark">Mark as done</button><button id="dl">Download practice file</button></div>
 <div class="note" id="where"></div>
 <div id="out" aria-live="polite"></div>
 <details id="expd"><summary>Expected output</summary><pre id="exp"></pre></details>
@@ -48,6 +48,18 @@
 </details>
 </aside>
 </div></main></div>
+<div id="v-play" hidden>
+<div class="card hero"><div><h2>Playground</h2><div class="note">Bring your own data. Write code, run it, change it, run it again.</div></div></div>
+<section><h3>1. Your data</h3>
+<div class="row"><label class="btn pri" for="p-file">Import a file</label><input id="p-file" type="file" accept=".csv,.tsv,.txt,.json" multiple class="sr"><button id="p-sample">Load sample data</button></div>
+<form id="p-link" class="row"><input id="p-url" type="url" placeholder="Or paste a link to a CSV file" required aria-label="Link to a data file"><button>Load link</button></form>
+<div class="note">CSV, TSV or JSON up to 5 MB. Your data stays on this device.</div><div id="p-note" class="bad" role="alert"></div><div id="p-files"></div></section>
+<section style="margin-top:14px"><h3>2. Your code</h3>
+<div class="row"><button data-l="python">Python</button><button data-l="r">R</button><button data-l="sql">SQL</button></div>
+<textarea id="p-code" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Your code"></textarea>
+<div class="row"><button id="p-run" class="pri">Run</button><button id="p-stop" hidden>Stop</button><button id="p-clear">Clear</button><button id="p-start">Starter code</button><button id="p-dl">Download code</button><button id="p-save" hidden>Download result</button></div>
+<div id="p-out" aria-live="polite"></div></section>
+</div>
 <div id="v-job" hidden>
 <div class="card hero"><div><h2>Work environment</h2><div class="note">Real Spark, Hadoop, a practice cloud and an automatic checker.</div></div>
 <div class="row"><a class="btn pri" href="https://codespaces.new/Hoseatumaini4/my-repo/tree/data-skills-lab" target="_blank" rel="noopener">Open in Codespaces</a><a class="btn" href="https://github.com/Hoseatumaini4/my-repo/tree/data-skills-lab/workspace" target="_blank" rel="noopener">Read the guide</a></div></div>
@@ -67,6 +79,7 @@ const CFG={"url": "https://zduclsouzylvwwmxgelw.supabase.co", "key": "sb_publish
 const $=id=>document.getElementById(id);
 </script>
 <script src="app.js"></script>
+<script src="play.js"></script>
 <script>
 const TR=['Python','R','SQL','Hadoop','Spark','Cloud','Projects'];
 const WHERE={Python:'Run it in Jupyter or Google Colab, then compare with the expected output.',R:'Run it in RStudio or Posit Cloud (needs dplyr, tidyr), then compare.',SQL:'Runs right here in SQLite. Other databases differ slightly.',Hadoop:'',Spark:'Run it in Colab after pip install pyspark, then compare.',Cloud:'Practise locally first; no cloud account is connected to this page.',Projects:'Build it in your own notebook and paste your plan or code here.'};
@@ -115,7 +128,8 @@ const bookList=()=>BOOKS.find(b=>'book:'+b.id===track);
 function view(){const sh=mode==='shadow';if(!cur.book)return;
  $('task').textContent=sh?'Type the worked example below. Then switch to "On my own" for this task: '+cur.task:cur.task;
  cur.exp=sh?cur.output:cur.solOut;$('expd').hidden=!cur.exp;$('exp').textContent=cur.exp;$('sol').textContent=cur.sol;$('sd').open=false;$('out').replaceChildren()}
-function blocks(box,text){text.split('```').forEach((part,i)=>{if(i%2){box.append(el('pre',part.replace(/^[\w+-]*\n/,'').replace(/\n$/,'')));return}
+function blocks(box,text){text.split('```').forEach((part,i)=>{if(i%2){const tag=(part.match(/^[\w+-]*/)||[''])[0],src=part.replace(/^[\w+-]*\n/,'').replace(/\n$/,'');
+ box.append(['python','r','sql'].includes(tag)&&!/pyspark|\bspark\.|fastapi|streamlit|airflow|boto3|library\(shiny\)/.test(src)?codeCell(tag,src):el('pre',src));return}
  let ul=null;part.split('\n').forEach(line=>{if(line.startsWith('- ')){if(!ul){ul=el('ul');box.append(ul)}const li=el('li');inline(line.slice(2),li);ul.append(li)}else if(line.trim()){ul=null;if(line.startsWith('#'))box.append(el('h3',line.replace(/^#+ */,'')));else{const p=el('p');inline(line,p);box.append(p)}}})})}
 async function loadBooks(){
  let ids;try{ids=await(await fetch('books/index.json')).json()}catch(e){$('h-books').textContent='Books did not load. Reload the page.';return}
@@ -215,6 +229,8 @@ sample=async(msgs,o)=>{const r=await fetch('/api/tutor',{method:'POST',signal:o.
 const practiceName=e=>e.id+'_practice.'+(e.book?{python:'py',r:'R',sql:'sql',text:'txt'}[e.lang]:{Python:'py',R:'R',SQL:'sql',Spark:'py',Hadoop:'py'}[e.track]||'txt');
 const practice=e=>(e.track==='SQL'||e.lang==='sql'?D.sqlset:e.setup)+'\n'+$('code').value+'\n';
 $('dl').onclick=()=>{const a=el('a');a.href=URL.createObjectURL(new Blob([practice(cur)]));a.download=practiceName(cur);a.click()};
+$('again').onclick=()=>{$('code').value='';edited();$('out').replaceChildren();$('code').focus()};
+wirePlayground();
 $('course').onchange=()=>openCourse(courses().find(c=>c.key===$('course').value));
 wire();
 if(session)start();else $('login').hidden=false;

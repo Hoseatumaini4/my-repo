@@ -21,7 +21,7 @@ const PY_WORKER = `
 import { loadPyodide } from '${PY_URL}pyodide.mjs';
 let ready;
 const boot = () => ready || (ready = loadPyodide({ indexURL: '${PY_URL}' }));
-onmessage = async ({ data: { code } }) => {
+onmessage = async ({ data: { code, files } }) => {
   let out = '';
   try {
     postMessage({ status: 'Loading Python (the first run takes a while)…' });
@@ -32,6 +32,7 @@ onmessage = async ({ data: { code } }) => {
     await py.loadPackagesFromImports(code);
     await py.runPythonAsync("import os; os.environ['MPLBACKEND']='Agg'");
     postMessage({ status: 'Running…' });
+    for (const [name, text] of Object.entries(files || {})) py.FS.writeFile(name, text);
     const ns = py.globals.get('dict')();
     ns.set('__name__', '__main__');
     await py.runPythonAsync(code, { globals: ns });
@@ -53,7 +54,7 @@ if 'matplotlib.pyplot' in sys.modules:
 
 let pyWorker, webR, rReady, stopCurrent;
 
-function runPython(code, status) {
+function runPython(code, status, files) {
   return new Promise(resolve => {
     pyWorker = pyWorker || new Worker(URL.createObjectURL(new Blob([PY_WORKER], { type: 'text/javascript' })), { type: 'module' });
     const end = r => { stopCurrent = null; resolve(r); };
@@ -61,11 +62,11 @@ function runPython(code, status) {
     stopCurrent = () => kill('Stopped.');
     pyWorker.onmessage = ({ data }) => data.done ? end({ plots: [], ...data }) : status(data.status);
     pyWorker.onerror = () => kill('Python did not load. Check your connection and run again.');
-    pyWorker.postMessage({ code });
+    pyWorker.postMessage({ code, files });
   });
 }
 
-async function runR(code, status) {
+async function runR(code, status, files) {
   let stopped;
   const stop = new Promise((_, reject) => {
     stopCurrent = () => { stopped = true; webR?.close(); webR = rReady = null; reject(new Error('Stopped.')); };
@@ -84,6 +85,8 @@ async function runR(code, status) {
       status('Installing R packages…');
       await webR.installPackages([...new Set(wanted)], { quiet: true });
     }
+    for (const [name, text] of Object.entries(files || {}))
+      await webR.FS.writeFile('/home/web_user/' + name, new TextEncoder().encode(text));
     status('Running…');
     const shelter = await new webR.Shelter();
     try {
@@ -109,7 +112,13 @@ async function runR(code, status) {
   }
 }
 
-window.runCode = (kind, code, status) => (kind === 'python' ? runPython : runR)(code, status);
+// One run at a time: a second Run waits for the first to finish.
+let queue = Promise.resolve();
+window.runCode = (kind, code, status, files) => {
+  const next = queue.then(() => (kind === 'python' ? runPython : runR)(code, status, files));
+  queue = next.catch(() => {});
+  return next;
+};
 window.stopCode = () => stopCurrent?.();
 window.sameOutput = (a, b) => {
   const tidy = s => String(s).split('\n').map(l => l.trimEnd()).join('\n').trim();

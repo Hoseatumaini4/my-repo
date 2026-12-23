@@ -91,3 +91,9 @@ th{background:var(--soft)}
 #login h1{font-size:30px}
 button.link{background:none;border:0;color:var(--acc);text-decoration:underline}
 @media (prefers-reduced-motion:reduce){button,.btn{transition:none}.course:hover,.ticket:hover{transform:none}}
+.sr{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.sr:focus-visible+button,label.btn:focus-within{outline:2px solid var(--acc)}
+.cell{border:1px solid var(--line);border-left:4px solid var(--acc);border-radius:12px;padding:8px 10px;margin:8px 0;background:var(--panel)}
+.cell textarea{white-space:pre;overflow-x:auto;min-height:0}
+.cell .row{margin:6px 0 0}.cell button{padding:4px 12px}
+#p-url{flex:1 1 220px}
