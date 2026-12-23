@@ -13,6 +13,21 @@ async function auth(grant, body) {
     method: 'POST', headers: { apikey: CFG.key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw Object.assign(new Error(j.error_description || j.msg || 'Sign-in failed.'), { status: r.status });
+  save(j);
+}
+async function register(body) {
+  const r = await fetch(`${CFG.url}/auth/v1/signup`, {
+    method: 'POST', headers: { apikey: CFG.key, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    const known = /already/i.test(j.msg || j.error_code || '');
+    throw Object.assign(new Error(known ? 'That email already has an account. Sign in instead.' : j.msg || 'Could not create the account.'), { status: r.status });
+  }
+  if (!j.access_token) return false;          // the project asks for email confirmation
+  save(j);
+  return true;
+}
+function save(j) {
   session = { token: j.access_token, refresh: j.refresh_token, until: Date.now() + (j.expires_in - 60) * 1000, email: j.user.email };
   store.set(SESSION, session);
 }
@@ -34,7 +49,7 @@ async function api(path, opts = {}) {
 }
 function signOut() {
   flush();
-  [SESSION, 'lab', 'lab_queue', 'lab_dirty'].forEach(store.del);
+  [SESSION, 'lab', 'lab_queue', 'lab_dirty', 'lab_last', 'lab_visit'].forEach(store.del);
   location.reload();
 }
 
@@ -103,6 +118,9 @@ function go(v) {
   if (v === 'learn') ghost();
   scrollTo(0, 0);
 }
+const HUES = { SQL: '#2563eb', Python: '#d97706', R: '#7c3aed', Spark: '#ea580c', Hadoop: '#ca8a04', Cloud: '#0891b2',
+  'App development': '#db2777', 'Machine learning': '#059669', Projects: '#e11d48' };
+const SHORT = { SQL: 'SQL', Python: 'Py', R: 'R', Spark: 'Sp', Hadoop: 'Hd', Cloud: 'Cl', 'App development': 'App', 'Machine learning': 'ML', Projects: 'Pr' };
 function courses() {
   return [...BOOKS.map(b => ({ key: 'book:' + b.id, name: b.title, items: b.chapters, kind: 'Books' })),
     ...TR.map(t => ({ key: t, name: t, items: D.ex.filter(e => e.track === t), kind: 'Extra practice' }))];
@@ -115,9 +133,10 @@ function openCourse(c) {
 function home() {
   for (const [kind, box] of [['Books', 'h-books'], ['Extra practice', 'h-extra']])
     $(box).replaceChildren(...courses().filter(c => c.kind === kind).map(c => {
-      const n = c.items.filter(e => prog[e.id]?.done).length, b = el('button', null, 'card');
+      const n = c.items.filter(e => prog[e.id]?.done).length, b = el('button', null, 'card course');
+      b.style.setProperty('--c', HUES[c.name] || '#4f46e5');
       const bar = el('div', null, 'track'), fill = el('i'); fill.style.width = 100 * n / c.items.length + '%'; bar.append(fill);
-      b.append(el('h3', c.name), bar, el('span', `${n} of ${c.items.length} done`, 'note'));
+      b.append(el('span', SHORT[c.name] || c.name.slice(0, 2), 'badge'), el('h3', c.name), bar, el('span', `${n} of ${c.items.length} done`, 'note'));
       b.onclick = () => openCourse(c);
       return b;
     }));
@@ -220,8 +239,7 @@ async function start() {
   go('home');
   setInterval(tick, 5000);
   try {
-    const member = await api('lab_members?select=user_id');
-    if (!member.length) { alert('This account does not have access to the lab.'); return signOut(); }
+    await api('rpc/lab_join', { method: 'POST', body: '{}' });
     await loadProgress();
     $('save').textContent = 'Synced with your account.';
   } catch { $('save').textContent = 'Offline: progress is kept on this device and syncs later.'; }
@@ -239,15 +257,30 @@ function wire() {
   document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { range = b.dataset.r; report(); });
   $('r-csv').onclick = download;
   $('out-btn').onclick = async () => { await flush(); signOut(); };
+  let creating = false;
+  $('swap').onclick = () => {
+    creating = !creating;
+    $('login-sub').textContent = creating ? 'Create your free account. Your progress and study time are saved to it.' : 'Sign in to keep your progress and study reports.';
+    $('login-btn').textContent = creating ? 'Create account' : 'Sign in';
+    $('swap').textContent = creating ? 'I already have an account' : 'New here? Create an account';
+    $('password').autocomplete = creating ? 'new-password' : 'current-password';
+    $('password').minLength = creating ? 8 : 0;
+    $('login-note').textContent = '';
+  };
   $('login-form').onsubmit = async e => {
     e.preventDefault();
     const note = $('login-note'), btn = $('login-btn');
     note.textContent = ''; btn.disabled = true;
     try {
-      await auth('password', { email: $('email').value.trim(), password: $('password').value });
-      $('password').value = ''; start();
+      const body = { email: $('email').value.trim(), password: $('password').value };
+      if (creating && !await register(body)) note.textContent = 'Check your email to confirm the account, then sign in.';
+      else {
+        if (!creating) await auth('password', body);
+        $('password').value = ''; start();
+      }
     } catch (err) {
-      note.textContent = err.status === 400 ? 'Email or password is not right.' : 'Could not sign in. Check your connection and try again.';
+      note.textContent = creating && err.status ? err.message
+        : err.status === 400 ? 'Email or password is not right.' : 'Could not connect. Check your connection and try again.';
     }
     btn.disabled = false;
   };
