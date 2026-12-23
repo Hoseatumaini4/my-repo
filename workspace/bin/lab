@@ -6,7 +6,7 @@
   lab run spark 3       run your file
   lab demo spark 3      run the worked example
 """
-import json, os, re, sqlite3, subprocess, sys, tempfile
+import json, os, re, shutil, sqlite3, subprocess, sys, tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -37,6 +37,17 @@ def shop_sql():
 
 def run_shell(path):
     """Shell chapters run in a new throwaway folder: a practice Git repo and the practice cloud only."""
+    text = path.read_text()
+    need = [c for c in ('hdfs', 'yarn', 'gcloud', 'az') if re.search(rf'^{c}\b', text, re.M) and not shutil.which(c)]
+    if need:
+        tip = ' Run hadoop-up first.' if 'hdfs' in need else ' These need a real cluster or cloud account.'
+        print(text)
+        print(f"Not run: {', '.join(need)} is not available here.{tip}")
+        return 0
+    if '--master yarn' in text or re.search(r'^yarn ', text, re.M):
+        print(text)
+        print('Not run: these commands need a real YARN cluster.')
+        return 0
     box = Path(tempfile.mkdtemp(prefix='lab-scratch-'))
     work, remote = box / 'work', box / 'remote.git'
     (work / 'clean').mkdir(parents=True)
