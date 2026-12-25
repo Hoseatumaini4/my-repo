@@ -1,0 +1,708 @@
+{
+ "id": "stats",
+ "prefix": "st",
+ "title": "Statistics",
+ "about": "Statistics from the basics to spatial, frontier and panel models, in plain words with pictures and R practice.",
+ "chapters": [
+  {
+   "title": "Foundations of Statistics",
+   "level": 1,
+   "text": "## The picture\n![Steps: Ask a question, then Collect data, then Summarise, then Draw conclusions](books/img/stats-01.svg)\n\n## 1.1 Meaning and importance\nCollecting and analysing numbers to make decisions.\n- **Farm:** Records from 200 farms show what drives profit.\n- **Another field:** A clinic counts visits to plan how many nurses it needs.\n\n## 1.2 Types of statistics\nDescribing data, and drawing conclusions from it.\n- **Farm:** Report average profit, then test whether districts differ.\n- **Another field:** A school reports average marks, then tests whether a new reading method helped.\n\n## 1.3 Types of data\nNumbers or categories.\n- **Farm:** Feed cost is a number; breed is a category.\n- **Another field:** A patient's blood pressure is a number; blood group is a category.\n\n## 1.4 Variables and measurement scales\nA variable differs between cases. Scales: nominal, ordinal, interval, ratio.\n- **Farm:** District is nominal; weight is ratio.\n- **Another field:** Transport type is nominal; service rating (poor, fair, good) is ordinal.\n\n## 1.5 Population and sample\nEveryone of interest versus the part you study.\n- **Farm:** All broiler farmers in a county versus 300 interviewed.\n- **Another field:** All market traders in a town versus 120 asked.\n\n## 1.6 Parameters and statistics\nA parameter describes the population; a statistic describes the sample.\n- **Farm:** Unknown average profit of all farmers versus your sample's average.\n- **Another field:** Unknown share of all households with clean water versus the share in your survey.\n\n## 1.7 Descriptive and inferential statistics\nSummarising the sample versus generalising beyond it.\n- **Farm:** 40% of sampled farmers are women.\n- **Another field:** From 500 phone users, estimating mobile money use in a whole region.\n\n## 1.8 Research questions and hypotheses\nWhat you want to know, and a testable guess.\n- **Farm:** Does training raise profit?\n- **Another field:** Do school meals raise attendance?",
+   "lang": "r",
+   "code": "profit <- c(120, 90, 150, 110, 130)\nsector <- c(\"farm\", \"shop\", \"farm\", \"transport\", \"shop\")\nprint(mean(profit))\nprint(table(sector))",
+   "task": "For weights <- c(1.8, 2.1, 2.0, 1.9), print the mean, then the number of values.",
+   "solution": "weights <- c(1.8, 2.1, 2.0, 1.9)\nprint(mean(weights))\nprint(length(weights))",
+   "hint": "mean() and length().",
+   "quiz": [
+    [
+     "A summary of your sample is which kind of statistics?",
+     "Descriptive."
+    ],
+    [
+     "Is district nominal or ratio?",
+     "Nominal."
+    ],
+    [
+     "A number describing the whole population is a?",
+     "Parameter."
+    ]
+   ],
+   "run": true,
+   "id": "st01",
+   "output": "[1] 120\nsector\n     farm      shop transport \n        2         2         1 ",
+   "solution_output": "[1] 1.95\n[1] 4"
+  },
+  {
+   "title": "Research Design and Sampling",
+   "level": 1,
+   "text": "## The picture\n![Steps: Population, then Sampling frame, then Random selection, then Sample, then Adjust for refusals](books/img/stats-02.svg)\n\n## 2.1 Quantitative research design\nA plan based on measured numbers.\n- **Farm:** Record each farm's costs and sales.\n- **Another field:** Record each rider's daily trips and fuel spend.\n\n## 2.2 Cross-sectional design\nData collected once, at one period.\n- **Farm:** Survey farmers in March only.\n- **Another field:** A one-day survey of disabled passengers on bus access.\n\n## 2.3 Explanatory design\nStudies why things are related.\n- **Farm:** Why some farms profit more than others.\n- **Another field:** Why some pupils miss more school than others.\n\n## 2.4 Probability and non-probability sampling\nRandom selection with known chances, or selection without them.\n- **Farm:** Lottery draw versus whoever is at the market.\n- **Another field:** Random household visits versus an online poll, which misses people without internet.\n\n## 2.5 Simple random sampling\nEveryone has an equal chance.\n- **Farm:** 100 farmers drawn from a list of 1,000.\n- **Another field:** 50 clinic files drawn at random from all files.\n\n## 2.6 Stratified random sampling\nSplit into groups, then sample each at random.\n- **Farm:** Sample small, medium and large farms separately.\n- **Another field:** Sample women and men, urban and rural, so no group is left out.\n\n## 2.7 Sample size determination\nDeciding how many to study.\n- **Farm:** Enough farms to keep error near 5%.\n- **Another field:** Enough voters to estimate support within 3 points.\n\n## 2.8 Cochran's formula\nn0 = Z^2 p q / e^2 for large populations.\n- **Farm:** 95% confidence, p = 0.5, e = 0.05 gives about 385.\n- **Another field:** With e = 0.03 a health survey needs about 1,068.\n\n## 2.9 Finite population correction\nShrinks the sample for small populations: n0 / (1 + (n0-1)/N).\n- **Farm:** N = 1,000 turns 385 into about 278.\n- **Another field:** A college of 500 students needs about 218.\n\n## 2.10 Non-response adjustment\nAdd extra people to cover refusals.\n- **Farm:** 278 / 0.9 = about 309.\n- **Another field:** A phone survey expecting 60% response invites 278 / 0.6 = about 464.",
+   "lang": "r",
+   "code": "z <- 1.96; p <- 0.5; e <- 0.05\nn0 <- z^2 * p * (1 - p) / e^2\nN <- 1000\nn <- n0 / (1 + (n0 - 1) / N)\nprint(ceiling(n0))\nprint(ceiling(n))\nprint(ceiling(n / 0.9))",
+   "task": "A school has N = 500 students. Using n0 = 385, print the corrected sample size, rounded up.",
+   "solution": "n0 <- 385\nN <- 500\nprint(ceiling(n0 / (1 + (n0 - 1) / N)))",
+   "hint": "n0 / (1 + (n0 - 1) / N)",
+   "quiz": [
+    [
+     "Which sampling gives everyone an equal chance?",
+     "Simple random sampling."
+    ],
+    [
+     "Why stratify?",
+     "So each group is represented."
+    ],
+    [
+     "Why adjust for non-response?",
+     "Some people will not answer."
+    ]
+   ],
+   "run": true,
+   "id": "st02",
+   "output": "[1] 385\n[1] 278\n[1] 309",
+   "solution_output": "[1] 218"
+  },
+  {
+   "title": "Data Management and Preparation",
+   "level": 1,
+   "text": "## The picture\n![Steps: Raw data, then Check and clean, then Handle missing values, then Create variables, then Ready to analyse](books/img/stats-03.svg)\n\n## 3.1 Data collection and coding\nGather answers and give them codes.\n- **Farm:** male = 0, female = 1.\n- **Another field:** County names coded 1 to 47.\n\n## 3.2 Data entry and validation\nType data in with rules that block mistakes.\n- **Farm:** The form rejects an age of 250.\n- **Another field:** A clinic form rejects a birth date in the future.\n\n## 3.3 Data cleaning\nFix errors and duplicates.\n- **Farm:** Remove a farm entered twice.\n- **Another field:** Merge \"Nairobi\", \"nairobi \" and \"NBI\" into one.\n\n## 3.4 Missing data analysis\nCheck what is blank and why.\n- **Farm:** Large farms often refused to state income.\n- **Another field:** Girls missing from attendance records on the same days may point to a real barrier.\n\n## 3.5 Outlier detection and treatment\nFind unusual values and check them.\n- **Farm:** A feed price 100 times the others.\n- **Another field:** A recorded body temperature of 73 degrees C.\n\n## 3.6 Data transformation\nChange a variable's scale.\n- **Farm:** Log of farm size to reduce skew.\n- **Another field:** Log of household income.\n\n## 3.7 Variable construction\nMake new variables from old ones.\n- **Farm:** Profit = revenue - cost.\n- **Another field:** Body mass index from weight and height.\n\n## 3.8 Index construction\nCombine items into one score.\n- **Farm:** Support score from credit, extension and cooperative.\n- **Another field:** Wealth score from roof type, phone and water source.\n\n## 3.9 Data consistency checks\nAnswers must agree with each other.\n- **Farm:** Birds sold cannot exceed birds bought.\n- **Another field:** A 6-year-old cannot be recorded as married.\n\n## 3.10 GPS and spatial preparation\nClean location coordinates.\n- **Farm:** A farm plotted in the ocean has swapped latitude and longitude.\n- **Another field:** A school mapped in the wrong country has a missing minus sign.",
+   "lang": "r",
+   "code": "farm <- data.frame(id = c(1, 2, 2, 3), revenue = c(500, 450, 450, NA), cost = c(300, 320, 320, 280))\nfarm <- farm[!duplicated(farm), ]\nfarm$profit <- farm$revenue - farm$cost\nprint(farm)\nprint(colSums(is.na(farm)))",
+   "task": "For age <- c(34, 250, 41, NA), set ages above 120 to NA, then print how many are missing.",
+   "solution": "age <- c(34, 250, 41, NA)\nage[which(age > 120)] <- NA\nprint(sum(is.na(age)))",
+   "hint": "which() skips NA.",
+   "quiz": [
+    [
+     "What should you do with an outlier first?",
+     "Check whether it is an error."
+    ],
+    [
+     "Is a blank the same as zero?",
+     "No."
+    ],
+    [
+     "Name one consistency check.",
+     "Birds sold cannot exceed birds bought."
+    ]
+   ],
+   "run": true,
+   "id": "st03",
+   "output": "  id revenue cost profit\n1  1     500  300    200\n2  2     450  320    130\n4  3      NA  280     NA\n     id revenue    cost  profit \n      0       1       0       1 ",
+   "solution_output": "[1] 2"
+  },
+  {
+   "title": "Descriptive Statistics",
+   "level": 1,
+   "text": "## The picture\n![Farms by size (made-up numbers): Small 60, Medium 30, Large 10](books/img/stats-04.svg)\n\n## 4.1 Frequency distributions\nCounts of each value.\n- **Farm:** 60 small, 30 medium, 10 large farms.\n- **Another field:** Count of patients per illness this week.\n\n## 4.2 Percentages and proportions\nParts of a whole.\n- **Farm:** 60 of 100 farms is 60%.\n- **Another field:** 18 of 24 wards have a water point: 75%.\n\n## 4.3 Mean, median and mode\nAverage, middle, most common.\n- **Farm:** Profits 2,3,3,4,18: mean 6, median 3, mode 3.\n- **Another field:** The median wage is fairer than the mean when a few earn very much.\n\n## 4.4 Variance and standard deviation\nHow spread out values are.\n- **Farm:** SD of weight 0.1 kg is very uniform.\n- **Another field:** Two schools share a mean mark but one has far wider gaps.\n\n## 4.5 Minimum and maximum\nSmallest and largest.\n- **Farm:** Flocks from 50 to 5,000 birds.\n- **Another field:** Travel time to clinic from 5 minutes to 4 hours.\n\n## 4.6 Quartiles and percentiles\nCut points in ordered data.\n- **Farm:** 75% of farms fall below the 75th percentile.\n- **Another field:** A child's height percentile on a growth chart.\n\n## 4.7 Cross-tabulations\nTwo categories in one table.\n- **Farm:** Training by profit or loss.\n- **Another field:** Disability status by access to a bank account.\n\n## 4.8 Tables and graphs\nShow data visually.\n- **Farm:** Bar chart of profit per district.\n- **Another field:** Line chart of monthly rainfall.\n\n## 4.9 Distribution analysis\nLook at the shape of data.\n- **Farm:** Few farms earn a lot: right-skewed.\n- **Another field:** Exam marks bunched near the top: left-skewed.",
+   "lang": "r",
+   "code": "profit <- c(2, 3, 3, 4, 18)\nprint(mean(profit))\nprint(median(profit))\nprint(round(sd(profit), 2))\nprint(quantile(profit, 0.75))",
+   "task": "For wait <- c(10, 12, 15, 15, 60), print the mean, then the median.",
+   "solution": "wait <- c(10, 12, 15, 15, 60)\nprint(mean(wait))\nprint(median(wait))",
+   "hint": "One large value pulls the mean up.",
+   "quiz": [
+    [
+     "Which average resists extreme values?",
+     "The median."
+    ],
+    [
+     "What does a large SD mean?",
+     "Values are widely spread."
+    ],
+    [
+     "Long tail to the right is called?",
+     "Right skew."
+    ]
+   ],
+   "run": true,
+   "id": "st04",
+   "output": "[1] 6\n[1] 3\n[1] 6.75\n75% \n  4 ",
+   "solution_output": "[1] 22.4\n[1] 15"
+  },
+  {
+   "title": "Probability and Distributions",
+   "level": 2,
+   "text": "## The picture\n![The normal curve: most values sit near the middle](books/img/stats-05.svg)\n\n## 5.1 Basic probability\nChance of an event, 0 to 1.\n- **Farm:** 5 of 100 birds die: 0.05.\n- **Another field:** Chance of rain tomorrow 0.3.\n\n## 5.2 Conditional probability\nChance of one thing given another.\n- **Farm:** Chance of profit given training.\n- **Another field:** Chance of a positive test given the person has malaria.\n\n## 5.3 Probability distributions\nAll values and their chances.\n- **Farm:** 0, 1, 2 or more deaths in a pen.\n- **Another field:** Number of customers in an hour.\n\n## 5.4 Normal distribution\nSymmetric bell curve.\n- **Farm:** Broiler weights around 2 kg.\n- **Another field:** Adult heights within one group.\n\n## 5.5 Binomial distribution\nSuccesses in a fixed number of yes/no trials.\n- **Farm:** Survivors among 20 birds.\n- **Another field:** How many of 10 patients finish treatment.\n\n## 5.6 Poisson distribution\nCounts of events in a period.\n- **Farm:** Disease outbreaks per farm per year.\n- **Another field:** Calls to an emergency line per hour.\n\n## 5.7 Sampling distributions\nHow a statistic varies between samples.\n- **Farm:** Mean profit from many samples of 100 farms.\n- **Another field:** Poll results from many separate polls.\n\n## 5.8 Central Limit Theorem\nMeans of large samples are roughly normal.\n- **Farm:** Skewed profits, bell-shaped sample means.\n- **Another field:** Skewed waiting times, bell-shaped daily averages over many patients.\n\n## 5.9 Standard errors\nPrecision of an estimate: SD / sqrt(n).\n- **Farm:** SD 100, n 100 gives 10.\n- **Another field:** Four times more respondents halves the error.\n\n## 5.10 Confidence intervals\nLikely range for the true value.\n- **Farm:** Mean 500, 95% interval 480 to 520.\n- **Another field:** Support 48%, interval 45% to 51%.",
+   "lang": "r",
+   "code": "print(round(dbinom(0, size = 20, prob = 0.05), 3))\nprint(round(pnorm(2.2, mean = 2, sd = 0.1), 3))\nse <- 100 / sqrt(100)\nprint(c(500 - 1.96 * se, 500 + 1.96 * se))",
+   "task": "With lambda = 2 calls per hour, print the chance of zero calls, rounded to 3 places.",
+   "solution": "print(round(dpois(0, lambda = 2), 3))",
+   "hint": "dpois(x, lambda)",
+   "quiz": [
+    [
+     "Which distribution counts events in a period?",
+     "Poisson."
+    ],
+    [
+     "What is SD / sqrt(n)?",
+     "The standard error."
+    ],
+    [
+     "Does a bigger sample narrow the interval?",
+     "Yes."
+    ]
+   ],
+   "run": true,
+   "id": "st05",
+   "output": "[1] 0.358\n[1] 0.977\n[1] 480.4 519.6",
+   "solution_output": "[1] 0.135"
+  },
+  {
+   "title": "Inference and Hypothesis Testing",
+   "level": 2,
+   "text": "## The picture\n![Steps: State H0 and H1, then Choose 0.05, then Calculate test, then Read p-value, then Judge importance](books/img/stats-06.svg)\n\n## 6.1 Null and alternative hypotheses\nNo effect versus an effect.\n- **Farm:** Training does not change profit, versus it does.\n- **Another field:** A new medicine works no better than the old one, versus it does.\n\n## 6.2 Significance levels\nFalse-alarm risk you accept, often 0.05.\n- **Farm:** 5% risk of claiming a false effect.\n- **Another field:** Drug safety work may demand 0.01.\n\n## 6.3 P-values\nHow surprising the data are if there is no effect.\n- **Farm:** p = 0.01 is strong evidence against no effect.\n- **Another field:** p = 0.40 for a new timetable: the difference could easily be chance.\n\n## 6.4 Type I and Type II errors\nFalse alarm and missed effect.\n- **Farm:** Approve a useless feed, or reject a good one.\n- **Another field:** Tell a healthy person they are ill, or miss an illness.\n\n## 6.5 Statistical power\nChance of detecting a real effect.\n- **Farm:** 80% power is 8 in 10.\n- **Another field:** A trial with too few women may miss an effect in women.\n\n## 6.6 One-tailed and two-tailed tests\nOne direction or both.\n- **Farm:** Feed A is better, versus different.\n- **Another field:** Has waiting time fallen, versus changed at all.\n\n## 6.7 Confidence intervals in testing\nA range that also tests the hypothesis.\n- **Farm:** Gap 10 to 90 excludes 0.\n- **Another field:** Attendance gap -2 to 6 includes 0, so not clear.\n\n## 6.8 Statistical versus practical significance\nReal is not always important.\n- **Farm:** A 2-shilling gain may not matter.\n- **Another field:** A 0.1 mark rise across 50,000 pupils is real but tiny.",
+   "lang": "r",
+   "code": "set.seed(1)\nold <- rnorm(30, mean = 50, sd = 5)\nnew <- rnorm(30, mean = 54, sd = 5)\nr <- t.test(new, old)\nprint(r$p.value < 0.05)\nprint(round(mean(new) - mean(old), 1))",
+   "task": "A test gives p <- 0.03. Print TRUE if it is below 0.05.",
+   "solution": "p <- 0.03\nprint(p < 0.05)",
+   "hint": "Compare with <.",
+   "quiz": [
+    [
+     "What is a Type I error?",
+     "A false alarm."
+    ],
+    [
+     "What does power measure?",
+     "The chance of finding a real effect."
+    ],
+    [
+     "Does significant mean important?",
+     "Not always."
+    ]
+   ],
+   "run": true,
+   "id": "st06",
+   "output": "[1] TRUE\n[1] 4.3",
+   "solution_output": "[1] TRUE"
+  },
+  {
+   "title": "Parametric Tests",
+   "level": 2,
+   "text": "## The picture\n![Average profit: ANOVA asks if the gaps are real (made-up): District A 52, District B 55, District C 68](books/img/stats-07.svg)\n\n## 7.1 One-sample t-test\nOne mean against a fixed value.\n- **Farm:** Is mean weight different from 2 kg?\n- **Another field:** Is average sleep below 8 hours?\n\n## 7.2 Independent-samples t-test\nTwo separate groups.\n- **Farm:** Members versus non-members.\n- **Another field:** Clinic A versus clinic B waiting time.\n\n## 7.3 Paired-samples t-test\nSame units measured twice.\n- **Farm:** Profit before and after training.\n- **Another field:** Reading score before and after glasses.\n\n## 7.4 Welch's t-test\nTwo groups with unequal spread.\n- **Farm:** Large farms vary more than small.\n- **Another field:** Urban incomes vary more than rural.\n\n## 7.5 One-way ANOVA\nThree or more means, one factor.\n- **Farm:** Profit across three districts.\n- **Another field:** Yield under three seed types.\n\n## 7.6 Two-way ANOVA\nTwo factors and their interaction.\n- **Farm:** Breed and feed on weight.\n- **Another field:** Teaching method and class size on marks.\n\n## 7.7 F-test\nCompare variances or several effects together.\n- **Farm:** Is weight more variable under feed A?\n- **Another field:** Are journey times less predictable on route B?\n\n## 7.8 Post-hoc tests\nFind which groups differ.\n- **Farm:** Tukey: district C differs.\n- **Another field:** Which of four clinics has longer waits.",
+   "lang": "r",
+   "code": "before <- c(50, 62, 48, 55, 60)\nafter <- c(58, 65, 55, 59, 68)\nprint(round(t.test(after, before, paired = TRUE)$p.value, 4))\nprofit <- c(50, 52, 54, 55, 57, 53, 68, 70, 66)\ndistrict <- gl(3, 3, labels = c(\"A\", \"B\", \"C\"))\nprint(summary(aov(profit ~ district)))",
+   "task": "Run a one-sample t-test of x <- c(2.1, 2.0, 2.2, 1.9, 2.3) against mu = 2. Print the p-value rounded to 3 places.",
+   "solution": "x <- c(2.1, 2.0, 2.2, 1.9, 2.3)\nprint(round(t.test(x, mu = 2)$p.value, 3))",
+   "hint": "t.test(x, mu = 2)$p.value",
+   "quiz": [
+    [
+     "Same farms twice: which test?",
+     "Paired t-test."
+    ],
+    [
+     "Three group means: which test?",
+     "One-way ANOVA."
+    ],
+    [
+     "Unequal spread in two groups?",
+     "Welch t-test."
+    ]
+   ],
+   "run": true,
+   "id": "st07",
+   "output": "[1] 0.0046\n            Df Sum Sq Mean Sq F value   Pr(>F)    \ndistrict     2    434     217   54.25 0.000144 ***\nResiduals    6     24       4                     \n---\nSignif. codes:  0 ‘***’ 0.001 ‘**’ 0.01 ‘*’ 0.05 ‘.’ 0.1 ‘ ’ 1",
+   "solution_output": "[1] 0.23"
+  },
+  {
+   "title": "Non-Parametric Tests",
+   "level": 2,
+   "text": "## The picture\n![Steps: Skewed or ranked data?, then Turn values into ranks, then Compare ranks, then Read p-value](books/img/stats-08.svg)\n\n## 8.1 Mann-Whitney U\nTwo groups, using ranks.\n- **Farm:** Satisfaction of members and non-members.\n- **Another field:** Pain ratings under two treatments.\n\n## 8.2 Wilcoxon signed-rank\nPaired data, using ranks.\n- **Farm:** Ratings before and after training.\n- **Another field:** Confidence before and after a youth course.\n\n## 8.3 Kruskal-Wallis\nThree or more groups, ranks.\n- **Farm:** Skewed profits across districts.\n- **Another field:** Waiting times at three water points.\n\n## 8.4 Friedman test\nSame units under three or more conditions.\n- **Farm:** Farmers rank three feeds.\n- **Another field:** Users with low vision rank three app designs.\n\n## 8.5 Chi-square test\nAre two categories related?\n- **Farm:** Training and vaccination.\n- **Another field:** Gender and ownership of a phone.\n\n## 8.6 Fisher's exact test\nLike chi-square for small counts.\n- **Farm:** Only 3 farmers in one cell.\n- **Another field:** A rare side effect in a small trial.",
+   "lang": "r",
+   "code": "members <- c(5, 4, 5, 3, 4)\nothers <- c(2, 3, 1, 2, 3)\nprint(round(wilcox.test(members, others, exact = FALSE)$p.value, 3))\nphone <- matrix(c(30, 10, 18, 22), 2, dimnames = list(c(\"men\", \"women\"), c(\"yes\", \"no\")))\nprint(phone)\nprint(round(chisq.test(phone)$p.value, 3))",
+   "task": "Run fisher.test on matrix(c(3, 1, 1, 3), 2) and print the p-value rounded to 3 places.",
+   "solution": "print(round(fisher.test(matrix(c(3, 1, 1, 3), 2))$p.value, 3))",
+   "hint": "fisher.test(m)$p.value",
+   "quiz": [
+    [
+     "Ranks for two separate groups?",
+     "Mann-Whitney U."
+    ],
+    [
+     "Two categories related?",
+     "Chi-square."
+    ],
+    [
+     "Very small counts?",
+     "Fisher exact test."
+    ]
+   ],
+   "run": true,
+   "id": "st08",
+   "output": "[1] 0.019\n      yes no\nmen    30 18\nwomen  10 22\n[1] 0.012",
+   "solution_output": "[1] 0.486"
+  },
+  {
+   "title": "Correlation and Association",
+   "level": 2,
+   "text": "## The picture\n![Study hours and marks move together (made-up)](books/img/stats-09.svg)\n\n## 9.1 Covariance\nWhether two variables move together.\n- **Farm:** More feed, more earnings: positive.\n- **Another field:** More distance, fewer clinic visits: negative.\n\n## 9.2 Pearson correlation\nStraight-line strength, -1 to +1.\n- **Farm:** Feed and weight, r = 0.85.\n- **Another field:** Study hours and marks.\n\n## 9.3 Spearman correlation\nCorrelation of ranks.\n- **Farm:** Education level and profit rank.\n- **Another field:** Age group and app comfort.\n\n## 9.4 Kendall's tau\nRank measure good with small samples.\n- **Farm:** Two experts ranking 12 farms.\n- **Another field:** Two judges ranking school projects.\n\n## 9.5 Correlation significance\nIs r different from zero?\n- **Farm:** r = 0.30, p < 0.05.\n- **Another field:** r = 0.60 from only 6 villages may not be significant.\n\n## 9.6 Correlation matrices\nAll pairs in one table.\n- **Farm:** Feed, labour, flock, profit.\n- **Another field:** Income, schooling, household size, savings.\n\n## 9.7 Categorical association\nStrength of link between categories.\n- **Farm:** Cramer's V for gender and market.\n- **Another field:** Region and main cooking fuel.",
+   "lang": "r",
+   "code": "hours <- c(1, 2, 3, 4, 5, 6)\nmarks <- c(40, 48, 55, 59, 70, 72)\nprint(round(cor(hours, marks), 3))\nprint(cor(hours, marks, method = \"spearman\"))\nplot(hours, marks)",
+   "task": "For distance <- c(1, 3, 5, 8) and visits <- c(9, 7, 4, 2), print the correlation rounded to 2 places.",
+   "solution": "distance <- c(1, 3, 5, 8)\nvisits <- c(9, 7, 4, 2)\nprint(round(cor(distance, visits), 2))",
+   "hint": "cor(x, y)",
+   "quiz": [
+    [
+     "Range of Pearson r?",
+     "-1 to 1."
+    ],
+    [
+     "Does correlation prove cause?",
+     "No."
+    ],
+    [
+     "Rank-based correlation?",
+     "Spearman or Kendall."
+    ]
+   ],
+   "run": true,
+   "id": "st09",
+   "output": "[1] 0.99\n[1] 1",
+   "solution_output": "[1] -0.99"
+  },
+  {
+   "title": "Linear Regression",
+   "level": 3,
+   "text": "## The picture\n![Regression draws the best line through the points](books/img/stats-10.svg)\n\n## 10.1 Regression concepts\nPredict an outcome from other variables.\n- **Farm:** Profit from flock size.\n- **Another field:** Crop yield from rainfall.\n\n## 10.2 Simple linear regression\nOne predictor.\n- **Farm:** Profit and flock size.\n- **Another field:** Electricity bill and hours of use.\n\n## 10.3 Multiple linear regression\nSeveral predictors.\n- **Farm:** Flock, feed price, training.\n- **Another field:** Marks from study time, attendance and meals.\n\n## 10.4 Ordinary Least Squares\nSmallest sum of squared errors.\n- **Farm:** Best line through farm points.\n- **Another field:** Best line through height and age of children.\n\n## 10.5 Regression equations\nThe model's formula.\n- **Farm:** profit = 100 + 5 birds.\n- **Another field:** fare = 50 + 30 km.\n\n## 10.6 Coefficients\nChange in outcome per unit, others fixed.\n- **Farm:** Each bird adds 5 shillings.\n- **Another field:** Each extra km adds 30 shillings.\n\n## 10.7 Intercept and error\nStarting value and unexplained part.\n- **Farm:** Predicted 600, actual 650: residual 50.\n- **Another field:** Predicted fare 200, paid 180: residual -20.\n\n## 10.8 R-squared\nShare of variation explained; adjusted penalises extras.\n- **Farm:** 0.60 means 60%.\n- **Another field:** 0.15 is common for human behaviour.\n\n## 10.9 Coefficient tests\nt-test for each predictor.\n- **Farm:** Is training different from zero?\n- **Another field:** Does class size matter?\n\n## 10.10 Joint F-tests\nSeveral coefficients together.\n- **Farm:** All institutional variables.\n- **Another field:** All household background variables.\n\n## 10.11 Categorical predictors\nGroups as predictors.\n- **Farm:** District A, B, C.\n- **Another field:** Public, private or community school.\n\n## 10.12 Dummy variables\n0/1 codes.\n- **Farm:** Member = 1.\n- **Another field:** Uses a wheelchair = 1.\n\n## 10.13 Interaction terms\nAn effect depends on another variable.\n- **Farm:** Training helps more with credit.\n- **Another field:** Tutoring helps more for pupils who attend often.",
+   "lang": "r",
+   "code": "birds <- c(100, 200, 300, 400, 500, 600)\nmember <- c(0, 1, 0, 1, 0, 1)\nprofit <- c(610, 1180, 1590, 2200, 2610, 3180)\nm <- lm(profit ~ birds + member)\nprint(round(coef(m), 2))\nprint(round(summary(m)$r.squared, 3))",
+   "task": "Fit fare ~ km for km <- c(1, 2, 3, 4) and fare <- c(80, 110, 140, 170). Print the coefficients.",
+   "solution": "km <- c(1, 2, 3, 4)\nfare <- c(80, 110, 140, 170)\nprint(coef(lm(fare ~ km)))",
+   "hint": "coef(lm(y ~ x))",
+   "quiz": [
+    [
+     "What does OLS minimise?",
+     "Squared errors."
+    ],
+    [
+     "What is a dummy variable?",
+     "A 0/1 code."
+    ],
+    [
+     "R-squared of 0.6 means?",
+     "60% of variation explained."
+    ]
+   ],
+   "run": true,
+   "id": "st10",
+   "output": "(Intercept)       birds      member \n     103.33        5.00       83.33 \n[1] 1",
+   "solution_output": "(Intercept)          km \n         50          30 "
+  },
+  {
+   "title": "Regression Diagnostics",
+   "level": 3,
+   "text": "## The picture\n![Steps: Fit model, then Plot residuals, then Test spread and form, then Check odd cases, then Fix and refit](books/img/stats-11.svg)\n\n## 11.1 Linearity\nData follow the modelled shape.\n- **Farm:** Profit rises then falls: add a square.\n- **Another field:** Earnings and age curve upward then flatten.\n\n## 11.2 Normal residuals\nErrors roughly bell-shaped.\n- **Farm:** Check a Q-Q plot.\n- **Another field:** Check errors of a house price model.\n\n## 11.3 Homoscedasticity\nErrors have equal spread.\n- **Farm:** Similar errors on small and large farms.\n- **Another field:** Similar errors for short and long trips.\n\n## 11.4 Heteroskedasticity\nErrors have unequal spread.\n- **Farm:** Errors grow with farm size.\n- **Another field:** Spending varies much more among high earners.\n\n## 11.5 Multicollinearity\nPredictors overlap strongly.\n- **Farm:** Birds and total feed.\n- **Another field:** Height and leg length.\n\n## 11.6 Independent errors\nOne error does not predict another.\n- **Farm:** Neighbour farms share disease.\n- **Another field:** Pupils in one class share a teacher.\n\n## 11.7 VIF\nMeasures multicollinearity; above 10 is a warning.\n- **Farm:** Flock and feed VIF 12.\n- **Another field:** Age and years of work VIF 15.\n\n## 11.8 Breusch-Pagan\nTests for unequal spread.\n- **Farm:** p < 0.05 flags it.\n- **Another field:** A salary model with p = 0.001.\n\n## 11.9 Ramsey RESET\nChecks functional form.\n- **Farm:** p < 0.05: a term is missing.\n- **Another field:** A fare model missing a night-time effect.\n\n## 11.10 Studentised residuals\nScaled errors that flag odd cases.\n- **Farm:** Beyond 3 or -3, check the farm.\n- **Another field:** A clinic far above expected deaths needs review.\n\n## 11.11 Cook's distance\nHow much one case changes results.\n- **Farm:** One huge farm moves the line.\n- **Another field:** One capital city dominates county data.\n\n## 11.12 Robust standard errors\nValid under unequal spread.\n- **Farm:** Same coefficients, honest p-values.\n- **Another field:** Used routinely for income models.\n\n## 11.13 Specification and selection\nChoose variables and form.\n- **Farm:** With or without flock squared.\n- **Another field:** Include gender because theory says it matters.",
+   "lang": "r",
+   "code": "x1 <- c(1, 2, 3, 4, 5, 6, 7, 8)\nx2 <- c(2.1, 3.9, 6.2, 7.8, 10.1, 12.2, 13.8, 16.1)\ny <- c(5, 8, 10, 14, 15, 19, 20, 35)\nvif <- 1 / (1 - summary(lm(x1 ~ x2))$r.squared)\nprint(vif > 10)\nm <- lm(y ~ x1)\nprint(which.max(cooks.distance(m)))",
+   "task": "For r <- c(0.5, -1.2, 3.4, 0.1), print the positions where the absolute value is above 3.",
+   "solution": "r <- c(0.5, -1.2, 3.4, 0.1)\nprint(which(abs(r) > 3))",
+   "hint": "which(abs(r) > 3)",
+   "quiz": [
+    [
+     "Unequal error spread is called?",
+     "Heteroskedasticity."
+    ],
+    [
+     "VIF measures?",
+     "Multicollinearity."
+    ],
+    [
+     "Cook's distance finds?",
+     "Cases that change the results."
+    ]
+   ],
+   "run": true,
+   "id": "st11",
+   "output": "[1] TRUE\n8 \n8 ",
+   "solution_output": "[1] 3"
+  },
+  {
+   "title": "Profitability and Economic Analysis",
+   "level": 2,
+   "text": "## The picture\n![One flock, in hundreds of shillings (made-up): Revenue 475, Variable cost 300, Fixed cost 50, Net profit 125](books/img/stats-12.svg)\n\n## 12.1 Revenue\nQuantity times price.\n- **Farm:** 95 birds x 500 = 47,500.\n- **Another field:** A tailor: 20 uniforms x 800 = 16,000.\n\n## 12.2 Variable and fixed costs\nChange with output, or do not.\n- **Farm:** Feed versus poultry house.\n- **Another field:** Flour versus oven for a baker.\n\n## 12.3 Total costs\nVariable plus fixed.\n- **Farm:** 30,000 + 5,000 = 35,000.\n- **Another field:** Fuel plus motorbike loan for a rider.\n\n## 12.4 Gross margin\nRevenue minus variable costs.\n- **Farm:** 47,500 - 30,000 = 17,500.\n- **Another field:** Vegetable sales minus stock bought.\n\n## 12.5 Margin per unit\nMargin per item.\n- **Farm:** 17,500 / 95 = 184 per bird.\n- **Another field:** Margin per litre of milk.\n\n## 12.6 Profitability indicators\nHow well money earns.\n- **Farm:** 12,500 / 35,000 = 36%.\n- **Another field:** A women's savings group's return on loans.\n\n## 12.7 Feed conversion ratio\nFeed per kg gained; lower is better.\n- **Farm:** 3.4 / 2 = 1.7.\n- **Another field:** Same idea: fuel per km, lower is better.\n\n## 12.8 Mortality rate\nShare that die.\n- **Farm:** 5 of 100 birds.\n- **Another field:** Fish losses in a pond; health studies use rates per 1,000.\n\n## 12.9 Cost and revenue analysis\nCompare money in and out.\n- **Farm:** Feed is the biggest cost.\n- **Another field:** A school kitchen finds fuel is rising fastest.\n\n## 12.10 IHS transformation\nLog-like scale that allows zero and negatives.\n- **Farm:** Profit with losses.\n- **Another field:** Household savings that include debts.",
+   "lang": "r",
+   "code": "revenue <- 95 * 500\nvariable <- 30000; fixed <- 5000\nprint(revenue - variable)\nprint(revenue - variable - fixed)\nprint(3.4 / 2)\nprint(round(asinh(c(-5000, 0, 12500)), 2))",
+   "task": "A tailor sells 20 uniforms at 800 with variable costs of 9000. Print the gross margin.",
+   "solution": "print(20 * 800 - 9000)",
+   "hint": "Revenue minus variable cost.",
+   "quiz": [
+    [
+     "Gross margin is?",
+     "Revenue minus variable costs."
+    ],
+    [
+     "Is a lower feed conversion ratio better?",
+     "Yes."
+    ],
+    [
+     "Why use IHS?",
+     "It handles zero and negative values."
+    ]
+   ],
+   "run": true,
+   "id": "st12",
+   "output": "[1] 17500\n[1] 12500\n[1] 1.7\n[1] -9.21  0.00 10.13",
+   "solution_output": "[1] 7000"
+  },
+  {
+   "title": "Spatial Statistics",
+   "level": 3,
+   "text": "## The picture\n![Places close together are often alike](books/img/stats-13.svg)\n\n## 13.1 Introduction\nStatistics that use location.\n- **Farm:** Are profitable farms close together?\n- **Another field:** Are cholera cases close together?\n\n## 13.2 Coordinates\nLatitude and longitude.\n- **Farm:** Nairobi near -1.29, 36.82.\n- **Another field:** A water point's GPS pin.\n\n## 13.3 Spatial data structures\nPoints, lines and areas.\n- **Farm:** Farms, roads, counties.\n- **Another field:** Clinics, rivers, wards.\n\n## 13.4 Proximity and distance\nHow close things are.\n- **Farm:** Km to market.\n- **Another field:** Walking time to school for a child with a disability.\n\n## 13.5 Weights matrices\nWho counts as whose neighbour.\n- **Farm:** 1 within 5 km, else 0.\n- **Another field:** Wards that share a border.\n\n## 13.6 K-nearest neighbours\nThe K closest cases.\n- **Farm:** 5 nearest farms.\n- **Another field:** 3 nearest health posts.\n\n## 13.7 Inverse-distance weighting\nCloser counts more.\n- **Farm:** 1 km weighs twice 2 km.\n- **Another field:** Estimating rainfall from nearby gauges.\n\n## 13.8 Row-standardisation\nWeights per case add to 1.\n- **Farm:** 4 neighbours at 0.25.\n- **Another field:** 2 neighbours at 0.5.\n\n## 13.9 Spatial autocorrelation\nNearby values alike or unlike.\n- **Farm:** Profits cluster.\n- **Another field:** House prices cluster.\n\n## 13.10 Spatial heterogeneity\nRelationships differ by place.\n- **Farm:** Credit helps more in remote areas.\n- **Another field:** A bus subsidy helps more on the outskirts.\n\n## 13.11 Spatial dependence\nPlaces affect each other.\n- **Farm:** Farmers copy neighbours.\n- **Another field:** Disease spreads to next villages.",
+   "lang": "r",
+   "code": "x <- c(0, 1, 2, 10, 11)\ny <- c(0, 1, 0, 10, 11)\nd <- as.matrix(dist(cbind(x, y)))\ndiag(d) <- Inf\nprint(unname(apply(d, 1, which.min)))\nw <- 1 / d\nw <- w / rowSums(w)\nprint(unname(round(rowSums(w), 2)))",
+   "task": "Print the straight-line distance between points (0, 0) and (3, 4).",
+   "solution": "print(sqrt(3^2 + 4^2))",
+   "hint": "Pythagoras.",
+   "quiz": [
+    [
+     "What is a spatial weights matrix?",
+     "A table of who neighbours whom."
+    ],
+    [
+     "Row-standardised rows add to?",
+     "1."
+    ],
+    [
+     "Closer counts more in which method?",
+     "Inverse-distance weighting."
+    ]
+   ],
+   "run": true,
+   "id": "st13",
+   "output": "[1] 2 1 2 5 4\n[1] 1 1 1 1 1",
+   "solution_output": "[1] 5"
+  },
+  {
+   "title": "Spatial Tests",
+   "level": 3,
+   "text": "## The picture\n![Clusters and outliers on a map](books/img/stats-14.svg)\n\n## 14.1 Global Moran's I\nOne clustering number for the whole area.\n- **Farm:** Positive: similar profits together.\n- **Another field:** Positive for literacy across wards.\n\n## 14.2 Moran significance\nIs the pattern more than chance?\n- **Farm:** 999 shuffles of locations.\n- **Another field:** Same check for crime reports.\n\n## 14.3 LISA\nClustering measure per location.\n- **Farm:** Map of clusters.\n- **Another field:** Map of low vaccination pockets.\n\n## 14.4 Local Moran's I\nMost common LISA.\n- **Farm:** A farm and neighbours all earn well.\n- **Another field:** A ward and neighbours all lack water.\n\n## 14.5 HH and LL clusters\nSimilar values together.\n- **Farm:** Pocket of profitable farms.\n- **Another field:** Pocket of high school dropout.\n\n## 14.6 HL and LH outliers\nUnlike its neighbours.\n- **Farm:** Rich farm among poor.\n- **Another field:** One excellent school in a struggling area.\n\n## 14.7 Residual autocorrelation\nDo model errors still cluster?\n- **Farm:** Something local is missing.\n- **Another field:** A health model missing distance to water.",
+   "lang": "r",
+   "code": "v <- c(10, 11, 12, 3, 2, 1)\nW <- matrix(0, 6, 6)\nfor (i in 1:5) W[i, i + 1] <- W[i + 1, i] <- 1\nz <- v - mean(v)\nI <- (length(v) / sum(W)) * sum(W * outer(z, z)) / sum(z^2)\nprint(round(I, 3))",
+   "task": "For v <- c(1, 9, 1, 9), print TRUE for each value above the mean.",
+   "solution": "v <- c(1, 9, 1, 9)\nprint(v > mean(v))",
+   "hint": "Compare with mean(v).",
+   "quiz": [
+    [
+     "A positive Moran's I means?",
+     "Similar values are near each other."
+    ],
+    [
+     "What does LISA show?",
+     "Where the clusters are."
+    ],
+    [
+     "Rich farm among poor ones?",
+     "A high-low outlier."
+    ]
+   ],
+   "run": true,
+   "id": "st14",
+   "output": "[1] 0.59",
+   "solution_output": "[1] FALSE  TRUE FALSE  TRUE"
+  },
+  {
+   "title": "Geographically Weighted Regression",
+   "level": 4,
+   "text": "## The picture\n![Each place gets its own estimate from nearby points](books/img/stats-15.svg)\n\n## 15.1 Introduction\nA local regression at each place.\n- **Farm:** Feed cost effect near each farm.\n- **Another field:** Schooling effect on income by area.\n\n## 15.2 Global versus local\nOne effect, or one per place.\n- **Farm:** Single versus mapped training effect.\n- **Another field:** National average versus county effects.\n\n## 15.3 Varying coefficients\nEffects change across space.\n- **Farm:** Market distance matters more north.\n- **Another field:** Rain matters more in dry areas.\n\n## 15.4 Local estimation\nUse nearby data.\n- **Farm:** Near farms weigh more.\n- **Another field:** Near households weigh more.\n\n## 15.5 Gaussian kernel\nWeights fall smoothly with distance.\n- **Farm:** Next door counts nearly fully.\n- **Another field:** A far village counts little.\n\n## 15.6 Fixed and adaptive bandwidth\nSame distance, or same neighbour count.\n- **Farm:** 10 km or 30 farms.\n- **Another field:** Adaptive suits sparse pastoral areas.\n\n## 15.7 Bandwidth selection\nHow local to be.\n- **Farm:** Too small is noisy.\n- **Another field:** Too large hides marginalised areas.\n\n## 15.8 Cross-validation\nPredict each case without it.\n- **Farm:** Pick lowest error.\n- **Another field:** Same for house price maps.\n\n## 15.9 Local multicollinearity\nOverlap in some places only.\n- **Farm:** Members all have credit in one village.\n- **Another field:** Phone and bank use identical in one town.\n\n## 15.10 Interpretation\nRead coefficient maps.\n- **Farm:** Darker is stronger.\n- **Another field:** Colour-blind safe palettes help every reader.\n\n## 15.11 AICc\nFit against complexity; lower is better.\n- **Farm:** 410 beats 450.\n- **Another field:** Compare two malaria models.\n\n## 15.12 Prediction error\nWhich predicts better.\n- **Farm:** Compare RMSE.\n- **Another field:** Compare forecast errors for yields.\n\n## 15.13 Monte Carlo variability\nReshuffle to see if differences are real.\n- **Farm:** Credit effect truly varies.\n- **Another field:** Rainfall effect truly varies.\n\n## 15.14 Residual diagnostics\nCheck remaining errors.\n- **Farm:** Moran's I near zero.\n- **Another field:** No leftover cluster on the map.",
+   "lang": "r",
+   "code": "loc <- 1:8\nx <- c(1, 2, 3, 4, 1, 2, 3, 4)\ny <- c(2, 4, 6, 8, 5, 10, 15, 20)\nlocal_slope <- function(at, h = 1.5) {\n  w <- exp(-0.5 * ((loc - at) / h)^2)\n  coef(lm(y ~ x, weights = w))[[\"x\"]]\n}\nprint(round(local_slope(1), 2))\nprint(round(local_slope(8), 2))",
+   "task": "Print the Gaussian weights for distances c(0, 1, 2) with bandwidth 1, rounded to 3 places.",
+   "solution": "print(round(exp(-0.5 * (c(0, 1, 2) / 1)^2), 3))",
+   "hint": "exp(-0.5 * (d / h)^2)",
+   "quiz": [
+    [
+     "How does GWR differ from OLS?",
+     "Effects can differ by place."
+    ],
+    [
+     "What is a bandwidth?",
+     "How far the local neighbourhood reaches."
+    ],
+    [
+     "Lower AICc is?",
+     "Better."
+    ]
+   ],
+   "run": true,
+   "id": "st15",
+   "output": "[1] 1.97\n[1] 4.85",
+   "solution_output": "[1] 1.000 0.607 0.135"
+  },
+  {
+   "title": "Stochastic Frontier Analysis",
+   "level": 4,
+   "text": "## The picture\n![The frontier is the best output; the gap below it is inefficiency](books/img/stats-16.svg)\n\n## 16.1 Production economics\nHow inputs become outputs.\n- **Farm:** Feed, chicks, labour to meat.\n- **Another field:** Teachers and books to learning.\n\n## 16.2 Production functions\nMost output possible from inputs.\n- **Farm:** Meat from feed.\n- **Another field:** Maize from seed and fertiliser.\n\n## 16.3 Possibility frontiers\nLimit of what resources allow.\n- **Farm:** Broilers or layers in one shed.\n- **Another field:** Beds for maternity or general care.\n\n## 16.4 Technical efficiency\nMost output from given inputs.\n- **Farm:** 180 of 200 kg is 90%.\n- **Another field:** A clinic seeing 45 of a possible 50 patients.\n\n## 16.5 Allocative efficiency\nCheapest input mix at given prices.\n- **Farm:** Cheaper feed, same growth.\n- **Another field:** Generic medicine with the same effect.\n\n## 16.6 Economic efficiency\nTechnical times allocative.\n- **Farm:** 0.90 x 0.80 = 0.72.\n- **Another field:** 0.95 x 0.60 = 0.57 for a bus firm.\n\n## 16.7 SFA\nBest-practice frontier allowing for luck.\n- **Farm:** Management versus heatwave.\n- **Another field:** Fishing skill versus a storm.\n\n## 16.8 Cobb-Douglas\nLog-linear, fixed elasticities.\n- **Farm:** ln output on ln feed, ln labour.\n- **Another field:** ln harvest on ln land, ln labour.\n\n## 16.9 Translog\nFlexible, with squares and interactions.\n- **Farm:** Feed effect depends on labour.\n- **Another field:** Fertiliser effect depends on water.\n\n## 16.10 Error components\nError = v - u.\n- **Farm:** v chance, u inefficiency.\n- **Another field:** v weather, u poor scheduling.\n\n## 16.11 Noise and inefficiency\nLuck versus shortfall.\n- **Farm:** Power cut versus poor routine.\n- **Another field:** Road closure versus poor route planning.\n\n## 16.12 Half-normal\nInefficiency positive, mostly small.\n- **Farm:** Most farms near frontier.\n- **Another field:** Most branches near best.\n\n## 16.13 Truncated-normal\nPositive, typical value need not be zero.\n- **Farm:** Most farms moderately inefficient.\n- **Another field:** Most offices have some delay.\n\n## 16.14 Inefficiency effects\nExplain inefficiency while estimating.\n- **Farm:** Training lowers it.\n- **Another field:** Supervision visits lower it.\n\n## 16.15 Efficiency scores\n0 to 1 per unit.\n- **Farm:** 0.75 is 75% of possible.\n- **Another field:** A school scoring 0.88.\n\n## 16.16 Maximum likelihood\nValues that make the data most probable.\n- **Farm:** Software searches coefficients.\n- **Another field:** Also used for yes/no models.",
+   "lang": "r",
+   "code": "feed <- c(100, 150, 200, 250, 300)\nmeat <- c(55, 78, 110, 120, 160)\nm <- lm(log(meat) ~ log(feed))\ne <- resid(m)\nte <- exp(e - max(e))   # corrected OLS, a simple stand-in for SFA\nprint(unname(round(te, 2)))",
+   "task": "A farm produces 180 kg where 200 kg is possible. Print its technical efficiency.",
+   "solution": "print(180 / 200)",
+   "hint": "Actual divided by possible.",
+   "quiz": [
+    [
+     "Technical efficiency of 0.75 means?",
+     "75% of possible output."
+    ],
+    [
+     "The two error parts?",
+     "Noise and inefficiency."
+    ],
+    [
+     "Economic efficiency equals?",
+     "Technical times allocative."
+    ]
+   ],
+   "run": true,
+   "id": "st16",
+   "output": "[1] 0.96 0.93 1.00 0.88 0.99",
+   "solution_output": "[1] 0.9"
+  },
+  {
+   "title": "Frontier Model Tests",
+   "level": 4,
+   "text": "## The picture\n![Steps: Fit simple model, then Fit fuller model, then LR = -2 x difference, then Compare with critical value](books/img/stats-17.svg)\n\n## 17.1 Likelihood-ratio test\nLR = -2 (simple - full log-likelihood).\n- **Farm:** -120 and -110 give 20.\n- **Another field:** -55 and -52 give 6.\n\n## 17.2 No-inefficiency test\nMixed chi-square critical values.\n- **Farm:** Rejecting justifies SFA.\n- **Another field:** Not rejecting: OLS is enough.\n\n## 17.3 Gamma\nShare of error variance from inefficiency.\n- **Farm:** 0.85: inefficiency dominates.\n- **Another field:** 0.10: mostly noise.\n\n## 17.4 Cobb-Douglas vs Translog\nAre extra terms needed?\n- **Farm:** Significant LR favours Translog.\n- **Another field:** Not significant: keep the simpler one.\n\n## 17.5 Elasticity\n% output change for 1% input change.\n- **Farm:** 0.6: 10% more feed, about 6% more meat.\n- **Another field:** 0.2 for extra study hours and marks.\n\n## 17.6 Inefficiency determinants\nWhat raises or lowers inefficiency.\n- **Farm:** Extension visits lower it.\n- **Another field:** Unreliable power raises it for welders.\n\n## 17.7 Efficiency ranking\nOrder units by score.\n- **Farm:** Learn from the top 10%.\n- **Another field:** Support, not shame, the lowest clinics.\n\n## 17.8 Bootstrap\nResample many times.\n- **Farm:** 1,000 resamples.\n- **Another field:** Resample survey households.\n\n## 17.9 Bootstrap standard errors\nSpread across resamples.\n- **Farm:** Spread of feed coefficients.\n- **Another field:** Spread of a median wage.\n\n## 17.10 Two-stage caution\nScore then regress can bias.\n- **Farm:** Prefer one step.\n- **Another field:** Same for hospital efficiency studies.",
+   "lang": "r",
+   "code": "lr <- -2 * (-120 - (-110))\nprint(lr)\nprint(lr > qchisq(0.95, df = 3))\nset.seed(1)\nx <- c(4, 6, 7, 9, 12, 15)\nb <- replicate(1000, mean(sample(x, replace = TRUE)))\nprint(round(sd(b), 1))",
+   "task": "For log-likelihoods -55 (simple) and -52 (full), print the LR statistic.",
+   "solution": "print(-2 * (-55 - (-52)))",
+   "hint": "-2 * (simple - full)",
+   "quiz": [
+    [
+     "Gamma near 1 means?",
+     "Inefficiency dominates."
+    ],
+    [
+     "Why bootstrap?",
+     "To measure uncertainty by resampling."
+    ],
+    [
+     "Elasticity 0.6 means?",
+     "1% more input gives 0.6% more output."
+    ]
+   ],
+   "run": true,
+   "id": "st17",
+   "output": "[1] 20\n[1] TRUE\n[1] 1.5",
+   "solution_output": "[1] 6"
+  },
+  {
+   "title": "Moderation and Interaction",
+   "level": 4,
+   "text": "## The picture\n![Different slopes show moderation: the effect depends on the group](books/img/stats-18.svg)\n\n## 18.1 Moderation\nA third variable changes an effect.\n- **Farm:** Flock effect depends on credit.\n- **Another field:** Study effect depends on sleep.\n\n## 18.2 Moderator and mediator\nChanges an effect, or carries it.\n- **Farm:** Credit moderates; feeding mediates.\n- **Another field:** Age moderates exercise; weight loss mediates health.\n\n## 18.3 Moderated regression\nAdd a product term.\n- **Farm:** flock x credit.\n- **Another field:** dose x age.\n\n## 18.4 Interaction effects\nCombined differs from the sum.\n- **Farm:** Training plus credit.\n- **Another field:** Seed plus irrigation.\n\n## 18.5 Continuous by binary\nNumber times yes/no.\n- **Farm:** Flock x member.\n- **Another field:** Experience x gender pay study.\n\n## 18.6 Continuous by continuous\nTwo numbers multiplied.\n- **Farm:** Flock x experience.\n- **Another field:** Rainfall x fertiliser.\n\n## 18.7 Mean-centering\nSubtract the average.\n- **Farm:** Experience 8 minus 5 = 3.\n- **Another field:** Age 40 minus mean 30 = 10.\n\n## 18.8 Interpreting the term\nChange in a slope per unit of the other.\n- **Farm:** Each bird earns 2 more for members.\n- **Another field:** Each year of school pays more in towns.\n\n## 18.9 Joint F-tests\nAll interactions at once.\n- **Farm:** Do institutions moderate?\n- **Another field:** Does any effect differ by region?\n\n## 18.10 Simple slopes\nSlope at chosen moderator values.\n- **Farm:** Members and non-members.\n- **Another field:** Low and high stress groups.\n\n## 18.11 Marginal effects\nChange from a small change.\n- **Farm:** 3 at low credit, 6 at high.\n- **Another field:** One class hour adds more for new learners.\n\n## 18.12 Interaction plots\nLines showing the interaction.\n- **Farm:** Non-parallel lines.\n- **Another field:** Two lines crossing by age group.",
+   "lang": "r",
+   "code": "birds <- c(1, 2, 3, 4, 1, 2, 3, 4)\nmember <- rep(c(0, 1), each = 4)\nprofit <- c(3, 6, 9, 12, 5, 10, 15, 20)\nm <- lm(profit ~ birds * member)\nprint(round(coef(m), 2))\nage <- c(25, 30, 35)\nprint(age - mean(age))",
+   "task": "With slope 3 for non-members and interaction 2, print the slope for members.",
+   "solution": "print(3 + 2)",
+   "hint": "Add the interaction to the base slope.",
+   "quiz": [
+    [
+     "A moderator does what?",
+     "Changes the strength of an effect."
+    ],
+    [
+     "Why mean-centre?",
+     "So zero means average."
+    ],
+    [
+     "Non-parallel lines suggest?",
+     "An interaction."
+    ]
+   ],
+   "run": true,
+   "id": "st18",
+   "output": " (Intercept)        birds       member birds:member \n           0            3            0            2 \n[1] -5  0  5",
+   "solution_output": "[1] 5"
+  },
+  {
+   "title": "Reliability and Validity",
+   "level": 3,
+   "text": "## The picture\n![Steps: Draft questions, then Expert review, then Pilot test, then Check alpha, then Final survey](books/img/stats-19.svg)\n\n## 19.1 Measurement validity\nMeasures what you intend.\n- **Farm:** Profit from costs and sales.\n- **Another field:** Reading tested by reading, not by neatness.\n\n## 19.2 Content validity\nItems cover the idea.\n- **Farm:** Credit, extension, markets.\n- **Another field:** A health scale covers body and mind.\n\n## 19.3 Face validity\nQuestions look sensible.\n- **Farm:** Farmers agree.\n- **Another field:** Deaf participants confirm the signed version makes sense.\n\n## 19.4 Construct validity\nScore behaves as theory says.\n- **Farm:** Management score rises with training.\n- **Another field:** Anxiety score falls after support.\n\n## 19.5 Reliability\nConsistent measurement.\n- **Farm:** Similar answers on repeat.\n- **Another field:** A scale reads the same twice.\n\n## 19.6 Cronbach's alpha\nConsistency of scale items; 0.70 often acceptable.\n- **Farm:** Support items 0.78.\n- **Another field:** Service quality items 0.85.\n\n## 19.7 Likert analysis\nAgree/disagree ratings.\n- **Farm:** 1 to 5.\n- **Another field:** Faces or words for readers with low literacy.\n\n## 19.8 Index construction\nCombine items.\n- **Farm:** Five extension ratings.\n- **Another field:** Access score for a public building.\n\n## 19.9 Internal consistency\nItems agree.\n- **Farm:** Useful and clear move together.\n- **Another field:** Safety items move together.\n\n## 19.10 Pre-testing\nTrial run.\n- **Farm:** 30 farmers.\n- **Another field:** Test translations in each local language.",
+   "lang": "r",
+   "code": "items <- data.frame(q1 = c(4,5,3,2,4,5), q2 = c(4,4,3,2,5,5), q3 = c(5,5,2,2,4,4))\nk <- ncol(items)\nalpha <- k / (k - 1) * (1 - sum(sapply(items, var)) / var(rowSums(items)))\nprint(round(alpha, 2))\nprint(round(rowMeans(items), 1))",
+   "task": "For ratings <- c(4, 5, 3, 4), print the index score as the mean.",
+   "solution": "ratings <- c(4, 5, 3, 4)\nprint(mean(ratings))",
+   "hint": "mean()",
+   "quiz": [
+    [
+     "Alpha measures?",
+     "Internal consistency."
+    ],
+    [
+     "Why pilot test?",
+     "To find confusing questions."
+    ],
+    [
+     "Can a measure be reliable but not valid?",
+     "Yes."
+    ]
+   ],
+   "run": true,
+   "id": "st19",
+   "output": "[1] 0.92\n[1] 4.3 4.7 2.7 2.0 4.3 4.7",
+   "solution_output": "[1] 4"
+  },
+  {
+   "title": "Robustness and Sensitivity",
+   "level": 4,
+   "text": "## The picture\n![Steps: Main result, then Change model, then Drop extremes, then Change weights, then Still the same?](books/img/stats-20.svg)\n\n## 20.1 Alternative specifications\nTry other forms.\n- **Farm:** With and without squares.\n- **Another field:** With and without region.\n\n## 20.2 Alternative measures\nMeasure another way.\n- **Farm:** Margin instead of profit.\n- **Another field:** Attendance instead of enrolment.\n\n## 20.3 Alternative weights\nChange neighbour rule.\n- **Farm:** 4, 6, 8 neighbours.\n- **Another field:** Border versus distance neighbours.\n\n## 20.4 Outlier sensitivity\nRerun without extremes.\n- **Farm:** Drop 3 largest farms.\n- **Another field:** Drop the capital city.\n\n## 20.5 Robust errors\nDoes significance survive?\n- **Farm:** Training stays significant.\n- **Another field:** A wage gap stays significant.\n\n## 20.6 Bootstrap sensitivity\nVariation across resamples.\n- **Farm:** Positive in 98%.\n- **Another field:** Median income ranges.\n\n## 20.7 Cross-validation\nTest on unused data.\n- **Farm:** 80% fit, 20% test.\n- **Another field:** Check the model works for minority groups too.\n\n## 20.8 Model comparison\nUse fit measures.\n- **Farm:** Lower AIC.\n- **Another field:** Simplest model that does the job.\n\n## 20.9 Efficiency sensitivity\nDo scores depend on assumptions?\n- **Farm:** Half versus truncated normal.\n- **Another field:** Do school rankings flip?\n\n## 20.10 Coefficient stability\nSimilar across versions.\n- **Farm:** Feed stays near -0.4.\n- **Another field:** Effect of meals stays positive.",
+   "lang": "r",
+   "code": "x <- c(1, 2, 3, 4, 5, 20)\ny <- c(3, 5, 7, 9, 11, 20)\nprint(round(coef(lm(y ~ x))[[\"x\"]], 2))\nkeep <- x < 10\nprint(round(coef(lm(y[keep] ~ x[keep]))[[2]], 2))",
+   "task": "For v <- c(10, 12, 11, 90), print the mean with and without values above 50.",
+   "solution": "v <- c(10, 12, 11, 90)\nprint(mean(v))\nprint(mean(v[v <= 50]))",
+   "hint": "Subset with v[v <= 50].",
+   "quiz": [
+    [
+     "What is a robustness check?",
+     "Testing whether results survive changes."
+    ],
+    [
+     "Why cross-validate?",
+     "To test on unused data."
+    ],
+    [
+     "Lower AIC means?",
+     "A better trade-off."
+    ]
+   ],
+   "run": true,
+   "id": "st20",
+   "output": "[1] 0.81\n[1] 2",
+   "solution_output": "[1] 30.75\n[1] 11"
+  },
+  {
+   "title": "Advanced Econometrics",
+   "level": 4,
+   "text": "## The picture\n![Steps: Training centre distance, then Training, then Profit](books/img/stats-21.svg)\n\n## 21.1 Endogeneity\nPredictor tied to the error.\n- **Farm:** Skilled farmers seek training.\n- **Another field:** Motivated pupils join clubs.\n\n## 21.2 Reverse causality\nOutcome causes predictor.\n- **Farm:** Profit brings credit.\n- **Another field:** Good health allows work, not only the reverse.\n\n## 21.3 Omitted variable bias\nA missing factor distorts.\n- **Farm:** Experience left out.\n- **Another field:** Ice cream and drowning: heat is missing.\n\n## 21.4 Instrumental variables\nOutside variable acting only through the predictor.\n- **Farm:** Distance to training centre.\n- **Another field:** Lottery for a school place.\n\n## 21.5 2SLS\nThe usual IV method.\n- **Farm:** Predict training, then profit.\n- **Another field:** Predict attendance, then marks.\n\n## 21.6 Difference-in-differences\nCompare changes of two groups with parallel trends.\n- **Farm:** Programme versus other district.\n- **Another field:** Counties before and after free maternity care.\n\n## 21.7 Propensity score matching\nCompare similar cases.\n- **Farm:** Trained and untrained alike.\n- **Another field:** Users and non-users of mobile loans.\n\n## 21.8 Quantile regression\nEffects at different outcome levels.\n- **Farm:** Credit matters more at low profit.\n- **Another field:** Schooling effect for low and high earners.\n\n## 21.9 Generalised linear models\nYes/no or counts.\n- **Farm:** Profit or not.\n- **Another field:** Number of clinic visits.\n\n## 21.10 Dynamic models\nThe past affects the present.\n- **Farm:** Last profit sets flock size.\n- **Another field:** Last season's price sets planting.",
+   "lang": "r",
+   "code": "set.seed(2)\nskill <- rnorm(500)\nz <- rnorm(500)\ntrain <- z + skill + rnorm(500)\nprofit <- 2 * train + 3 * skill + rnorm(500)\nprint(round(coef(lm(profit ~ train))[[2]], 1))\nfit <- fitted(lm(train ~ z))\nprint(round(coef(lm(profit ~ fit))[[2]], 1))",
+   "task": "Programme area went from 50 to 70, the other from 48 to 55. Print the difference-in-differences.",
+   "solution": "print((70 - 50) - (55 - 48))",
+   "hint": "Subtract the two changes.",
+   "quiz": [
+    [
+     "What is endogeneity?",
+     "A predictor tied to the error."
+    ],
+    [
+     "A good instrument affects the outcome how?",
+     "Only through the predictor."
+    ],
+    [
+     "Yes/no outcome model?",
+     "Logistic regression."
+    ]
+   ],
+   "run": true,
+   "id": "st21",
+   "output": "[1] 3.1\n[1] 1.9",
+   "solution_output": "[1] 13"
+  },
+  {
+   "title": "Panel Data Econometrics",
+   "level": 4,
+   "text": "## The picture\n![Steps: Wave 1, then Wave 2, then Wave 3, then Compare each unit with itself](books/img/stats-22.svg)\n\n## 22.1 Panel data\nSame units over time.\n- **Farm:** Households across waves.\n- **Another field:** Pupils followed for 4 years.\n\n## 22.2 Balanced and unbalanced\nAll present, or some missing.\n- **Farm:** One household drops out.\n- **Another field:** Migrant families move; losing them biases results.\n\n## 22.3 Pooled OLS\nStack everything.\n- **Farm:** 500 x 3 = 1,500 rows.\n- **Another field:** Ignores who is who.\n\n## 22.4 Fixed effects\nCompare each unit with itself.\n- **Farm:** Removes stable ability.\n- **Another field:** Removes a town's stable geography.\n\n## 22.5 Random effects\nUnit differences unrelated to predictors.\n- **Farm:** Can estimate gender.\n- **Another field:** Can estimate school type.\n\n## 22.6 First difference\nUse changes.\n- **Farm:** Change in income and credit.\n- **Another field:** Change in weight and diet.\n\n## 22.7 Two-way fixed effects\nUnit and period.\n- **Farm:** Removes a drought year.\n- **Another field:** Removes a pandemic year.\n\n## 22.8 Hausman test\nFixed or random?\n- **Farm:** p < 0.05: fixed.\n- **Another field:** p = 0.6: random is acceptable.\n\n## 22.9 Breusch-Pagan LM\nPooled or random?\n- **Farm:** p < 0.05: random.\n- **Another field:** p = 0.5: pooled.\n\n## 22.10 F-test fixed effects\nDo units differ?\n- **Farm:** p < 0.05: fixed.\n- **Another field:** Do clinics differ at all?\n\n## 22.11 Serial correlation\nErrors linked over time.\n- **Farm:** Bad year carries over.\n- **Another field:** Debt carries over.\n\n## 22.12 Cross-sectional dependence\nUnits affected together.\n- **Farm:** National feed price.\n- **Another field:** Fuel price rise.\n\n## 22.13 Clustered errors\nErrors related within groups.\n- **Farm:** By village.\n- **Another field:** By classroom.",
+   "lang": "r",
+   "code": "id <- rep(1:3, each = 3)\nx <- c(1,2,3, 4,5,6, 7,8,9)\ny <- c(12,14,16, 28,30,32, 44,46,48)\nprint(round(coef(lm(y ~ x))[[\"x\"]], 2))\nprint(round(coef(lm(y ~ x + factor(id)))[[\"x\"]], 2))",
+   "task": "For income <- c(100, 130, 170), print the first differences.",
+   "solution": "income <- c(100, 130, 170)\nprint(diff(income))",
+   "hint": "diff()",
+   "quiz": [
+    [
+     "Fixed effects remove what?",
+     "Unchanging traits of each unit."
+    ],
+    [
+     "Test to choose fixed or random?",
+     "Hausman."
+    ],
+    [
+     "Cluster errors why?",
+     "Errors within a group are related."
+    ]
+   ],
+   "run": true,
+   "id": "st22",
+   "output": "[1] 5\n[1] 2",
+   "solution_output": "[1] 30 40"
+  },
+  {
+   "title": "Survey Data Analysis",
+   "level": 3,
+   "text": "## The picture\n![Steps: Divide into strata, then Pick villages, then Pick households, then Apply weights](books/img/stats-23.svg)\n\n## 23.1 Sampling weights\nPeople each respondent represents.\n- **Farm:** 1 of 20: weight 20.\n- **Another field:** Oversampled minority gets a smaller weight.\n\n## 23.2 Stratification\nSample within groups.\n- **Farm:** Urban and rural.\n- **Another field:** Age groups, so elders are included.\n\n## 23.3 Cluster sampling\nChoose groups, then people.\n- **Farm:** Villages then farmers.\n- **Another field:** Schools then pupils.\n\n## 23.4 Primary Sampling Units\nGroups chosen first.\n- **Farm:** 20 villages.\n- **Another field:** 40 enumeration areas.\n\n## 23.5 Complex design\nStrata, clusters and weights.\n- **Farm:** National household survey.\n- **Another field:** Demographic and health survey.\n\n## 23.6 Weighted statistics\nSummaries with weights.\n- **Farm:** Correct oversampling.\n- **Another field:** National literacy rate.\n\n## 23.7 Survey regression\nRespects the design.\n- **Farm:** svy: regress in Stata.\n- **Another field:** svyglm in R.\n\n## 23.8 Design-based errors\nReflect the design.\n- **Farm:** Larger with clusters.\n- **Another field:** Neighbours give similar answers.",
+   "lang": "r",
+   "code": "income <- c(10, 12, 30, 34)\nweight <- c(40, 40, 10, 10)\nprint(mean(income))\nprint(weighted.mean(income, weight))",
+   "task": "One person is sampled from 20 farms. Print the weight.",
+   "solution": "print(20 / 1)",
+   "hint": "Population divided by sample.",
+   "quiz": [
+    [
+     "A sampling weight means?",
+     "How many people a respondent represents."
+    ],
+    [
+     "A PSU is?",
+     "The group chosen first."
+    ],
+    [
+     "Clustering usually does what to errors?",
+     "Makes them larger."
+    ]
+   ],
+   "run": true,
+   "id": "st23",
+   "output": "[1] 21.5\n[1] 15.2",
+   "solution_output": "[1] 20"
+  },
+  {
+   "title": "Reporting and Interpretation",
+   "level": 2,
+   "text": "## The picture\n![Steps: Result, then Size and unit, then Uncertainty, then Plain meaning, then Action](books/img/stats-24.svg)\n\n## 24.1 Descriptive results\nSummary tables.\n- **Farm:** Mean, SD, range of flock.\n- **Another field:** Always show results by gender and area where it matters.\n\n## 24.2 Test results\nStatistic and p-value.\n- **Farm:** t = 2.8, p = 0.005.\n- **Another field:** Chi-square = 9.4, p = 0.002.\n\n## 24.3 Regression tables\nCoefficients, errors, fit.\n- **Farm:** Stars explained in a note.\n- **Another field:** Plain-language summary for community members.\n\n## 24.4 Maps\nResults on a map.\n- **Farm:** Red high, blue low.\n- **Another field:** Add labels so colour is not the only cue.\n\n## 24.5 Coefficients\nSize, direction, unit.\n- **Farm:** 5 shillings per bird.\n- **Another field:** 3 fewer minutes per extra nurse.\n\n## 24.6 P-values\nEvidence, not proof.\n- **Farm:** 0.03 is not 97% certainty.\n- **Another field:** A large p is not proof of no effect.\n\n## 24.7 Intervals\nShow uncertainty.\n- **Farm:** 5 (2 to 8).\n- **Another field:** 48% (45 to 51).\n\n## 24.8 Efficiency reporting\nSummarise scores.\n- **Farm:** Mean 0.72: about 39% more possible.\n- **Another field:** Report ranges, not names, for small clinics.\n\n## 24.9 Moderation reporting\nCoefficient, slopes, plot.\n- **Farm:** Members gain more.\n- **Another field:** Show who benefits less.\n\n## 24.10 Discussion\nExplain and compare.\n- **Farm:** Why your effect is smaller.\n- **Another field:** What it means for people affected.\n\n## 24.11 Limitations\nWhat cannot be shown.\n- **Farm:** One-time data.\n- **Another field:** Who was not reached.\n\n## 24.12 Recommendations\nAnswer objectives and advise.\n- **Farm:** Expand extension visits.\n- **Another field:** Share findings back with participants.",
+   "lang": "r",
+   "code": "est <- 5; se <- 1.5\nci <- est + c(-1.96, 1.96) * se\nprint(sprintf(\"Effect %.1f (95%% CI %.1f to %.1f)\", est, ci[1], ci[2]))",
+   "task": "Mean efficiency is 0.72. Print the possible output increase as a whole percentage.",
+   "solution": "print(round((1 / 0.72 - 1) * 100))",
+   "hint": "1 / TE - 1",
+   "quiz": [
+    [
+     "What must a coefficient report include?",
+     "Size, direction and unit."
+    ],
+    [
+     "Is p the chance the effect is real?",
+     "No."
+    ],
+    [
+     "Why state limitations?",
+     "So readers know what is not shown."
+    ]
+   ],
+   "run": true,
+   "id": "st24",
+   "output": "[1] \"Effect 5.0 (95% CI 2.1 to 7.9)\"",
+   "solution_output": "[1] 39"
+  },
+  {
+   "title": "Software and Implementation",
+   "level": 1,
+   "text": "## The picture\n![Steps: Load data, then Script analysis, then Check output, then Share code](books/img/stats-25.svg)\n\n## 25.1 R\nFree statistics language.\n- **Farm:** lm(profit ~ birds)\n- **Another field:** lm(marks ~ hours)\n\n## 25.2 Python\nGeneral language with statistics libraries.\n- **Farm:** statsmodels ols\n- **Another field:** pandas for cleaning clinic records.\n\n## 25.3 Stata\nPaid econometrics package.\n- **Farm:** regress profit birds\n- **Another field:** regress marks hours\n\n## 25.4 Visualisation\nCharts show patterns.\n- **Farm:** Feed against weight.\n- **Another field:** Readable fonts and colour-blind safe colours.\n\n## 25.5 Regression in software\nRun, check, report.\n- **Farm:** Fit and diagnose.\n- **Another field:** Same steps for any field.\n\n## 25.6 Spatial R\nMaps and models.\n- **Farm:** sf, spdep, GWmodel.\n- **Another field:** The same tools map disease.\n\n## 25.7 GeoDa\nFree point-and-click spatial tool.\n- **Farm:** LISA map.\n- **Another field:** Useful for learners new to code.\n\n## 25.8 Frontier software\nFit SFA.\n- **Farm:** frontier in R.\n- **Another field:** Stata's frontier command.\n\n## 25.9 Reading output\nFind what matters.\n- **Farm:** Coefficients, p, R-squared.\n- **Another field:** Also check the sample size used.\n\n## 25.10 Reproducible research\nOthers get the same result.\n- **Farm:** Saved scripts and seed.\n- **Another field:** Shared code helps students with fewer resources.",
+   "lang": "r",
+   "code": "set.seed(42)\ndf <- data.frame(birds = c(100, 200, 300), profit = c(600, 1100, 1600))\nprint(coef(lm(profit ~ birds, data = df)))\nprint(summary(df$profit))",
+   "task": "Set seed 1 and print sample(1:10, 3).",
+   "solution": "set.seed(1)\nprint(sample(1:10, 3))",
+   "hint": "set.seed() first.",
+   "quiz": [
+    [
+     "Why set a seed?",
+     "To get the same random results again."
+    ],
+    [
+     "Free tool for spatial maps by clicking?",
+     "GeoDa."
+    ],
+    [
+     "Why script your work?",
+     "So others can repeat it."
+    ]
+   ],
+   "run": true,
+   "id": "st25",
+   "output": "(Intercept)       birds \n        100           5 \n   Min. 1st Qu.  Median    Mean 3rd Qu.    Max. \n    600     850    1100    1100    1350    1600 ",
+   "solution_output": "[1] 9 4 7"
+  }
+ ]
+}

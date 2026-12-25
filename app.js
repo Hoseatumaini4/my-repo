@@ -127,8 +127,8 @@ function go(v) {
   scrollTo(0, 0);
 }
 const HUES = { SQL: '#2563eb', Python: '#d97706', R: '#7c3aed', Spark: '#ea580c', Hadoop: '#ca8a04', Cloud: '#0891b2',
-  'App development': '#db2777', 'Machine learning': '#059669', Projects: '#e11d48' };
-const SHORT = { SQL: 'SQL', Python: 'Py', R: 'R', Spark: 'Sp', Hadoop: 'Hd', Cloud: 'Cl', 'App development': 'App', 'Machine learning': 'ML', Projects: 'Pr' };
+  'App development': '#db2777', 'Machine learning': '#059669', Projects: '#e11d48', Statistics: '#4f46e5' };
+const SHORT = { SQL: 'SQL', Python: 'Py', R: 'R', Spark: 'Sp', Hadoop: 'Hd', Cloud: 'Cl', 'App development': 'App', 'Machine learning': 'ML', Projects: 'Pr', Statistics: 'St' };
 function courses() {
   return [...BOOKS.map(b => ({ key: 'book:' + b.id, name: b.title, items: b.chapters, kind: 'Books' })),
     ...TR.map(t => ({ key: t, name: t, items: D.ex.filter(e => e.track === t), kind: 'Extra practice' }))];

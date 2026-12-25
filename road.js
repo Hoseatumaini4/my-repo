@@ -23,10 +23,12 @@ const SHELF = {
   'Extra practice and projects': [['The Kaggle Book', '', 'Competitions and building models.'],
     ['Machine Learning Engineering', 'Andriy Burkov', 'Models in real use.'],
     ['The Pragmatic Programmer', '', 'Working habits of a good developer.']],
+  'Statistics': [['OpenIntro Statistics', 'Diez, Çetinkaya-Rundel and Barr', 'Clear introduction with real examples.', 1, 'https://www.openintro.org/book/os/'],
+    ['Spatial Data Science', 'Edzer Pebesma and Roger Bivand', 'Maps and spatial analysis in R.', 0, 'https://r-spatial.org/book/']],
 };
 const STAGES = [
   ['Programming foundations', 'Write code you can trust and work with real data.', ['Python', 'SQL', 'R']],
-  ['Statistics and analysis', 'Study statistics, plots and research methods, so your decisions rest on evidence.', ['R', 'Python']],
+  ['Statistics and analysis', 'Study statistics, plots and research methods, so your decisions rest on evidence.', ['Statistics', 'R', 'Python']],
   ['Machine learning', 'Regression, classification, clustering, features and deep learning.', ['Machine learning']],
   ['Big data and cloud', 'Work with millions of rows and more.', ['Spark', 'Hadoop', 'Cloud']],
   ['Applications', 'APIs, databases, testing, security, deployment and MLOps.', ['App development']],

@@ -132,7 +132,7 @@ function view(){const sh=mode==='shadow';if(!cur.book)return;
  cur.exp=sh?cur.output:cur.solOut;$('expd').hidden=!cur.exp;$('exp').textContent=cur.exp;$('sol').textContent=cur.sol;$('sd').open=false;$('out').replaceChildren()}
 function blocks(box,text){text.split('```').forEach((part,i)=>{if(i%2){const tag=(part.match(/^[\w+-]*/)||[''])[0],src=part.replace(/^[\w+-]*\n/,'').replace(/\n$/,'');
  box.append(['python','r','sql'].includes(tag)&&!/pyspark|\bspark\.|fastapi|streamlit|airflow|boto3|library\(shiny\)/.test(src)?codeCell(tag,src):el('pre',src));return}
- let ul=null;part.split('\n').forEach(line=>{if(line.startsWith('- ')){if(!ul){ul=el('ul');box.append(ul)}const li=el('li');inline(line.slice(2),li);ul.append(li)}else if(line.trim()){ul=null;if(line.startsWith('#'))box.append(el('h3',line.replace(/^#+ */,'')));else{const p=el('p');inline(line,p);box.append(p)}}})})}
+ let ul=null;part.split('\n').forEach(line=>{const pic=line.match(/^!\[(.*)\]\((books\/img\/[\w-]+\.svg)\)$/);if(pic){ul=null;const i=el('img',null,'pic');i.src=pic[2];i.alt=pic[1];i.loading='lazy';box.append(i)}else if(line.startsWith('- ')){if(!ul){ul=el('ul');box.append(ul)}const li=el('li');inline(line.slice(2),li);ul.append(li)}else if(line.trim()){ul=null;if(line.startsWith('#'))box.append(el('h3',line.replace(/^#+ */,'')));else{const p=el('p');inline(line,p);box.append(p)}}})})}
 async function loadBooks(){
  let ids;try{ids=await(await fetch('books/index.json')).json()}catch(e){$('h-books').textContent='Books did not load. Reload the page.';return}
  const got=await Promise.all(ids.map(id=>fetch('books/'+id+'.json').then(r=>r.json()).catch(()=>null)));
