@@ -99,3 +99,5 @@ button.link{background:none;border:0;color:var(--acc);text-decoration:underline}
 #p-url{flex:1 1 220px}
 
 .lesson .pic{display:block;width:100%;max-width:420px;height:auto;margin:8px 0}
+.grade{font:700 22px var(--h);color:var(--acc)}input.num{width:80px}
+#h-plan{margin:12px 0}

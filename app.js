@@ -158,6 +158,7 @@ function home() {
     $('resume-title').textContent = `${hit.c.name}: ${hit.e.title}`;
     $('resume').onclick = () => { track = hit.c.key; $('skill').value = 'All'; go('learn'); open(hit.e); };
   }
+  planHome();
   fetchRange('week').then(d => $('h-week').textContent = `This week: ${clock(sum(d.visits))} studied over ${new Set(d.visits.map(v => v.day)).size} day(s).`)
     .catch(() => $('h-week').textContent = '');
 }
@@ -167,6 +168,8 @@ const sum = rows => rows.reduce((a, r) => a + r.seconds, 0);
 const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 function bounds(name) {
   const now = new Date(), monday = addDays(now, -((now.getDay() + 6) % 7)), month = new Date(now.getFullYear(), now.getMonth(), 1);
+  if (name === 'today') return [now, now];
+  if (name === 'yesterday') return [addDays(now, -1), addDays(now, -1)];
   if (name === 'week') return [monday, addDays(monday, 6)];
   if (name === 'lastweek') return [addDays(monday, -7), addDays(monday, -1)];
   if (name === 'month') return [month, new Date(now.getFullYear(), now.getMonth() + 1, 0)];
@@ -217,6 +220,7 @@ async function report() {
     const t = el('div', null, 'card tile'); t.append(el('b', v), el('span', l)); tiles.append(t);
   });
   box.replaceChildren(el('p', `${d.from.toDateString()} to ${d.to.toDateString()}`, 'note'), tiles);
+  const planBox = el('div'); box.append(planBox); planReport(planBox, name);
   if (!d.visits.length) { box.append(el('p', 'No study time recorded in this period yet.')); return; }
 
   // One bar per day; long ranges are grouped by month.

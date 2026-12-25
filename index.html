@@ -12,6 +12,7 @@
 <div class="wrap">
 <div id="v-home">
 <div class="card hero"><div><span class="note">Continue where you left off</span><h2 id="resume-title"></h2><div class="note" id="h-week"></div></div><button id="resume" class="pri">Continue</button></div>
+<section id="h-plan" hidden></section>
 <h2>Books</h2><div id="h-books" class="grid"></div>
 <h2>Extra practice</h2><div id="h-extra" class="grid"></div>
 <h2>Your roadmap and books</h2><section id="h-road"></section>
@@ -68,7 +69,7 @@
 </div>
 <div id="v-reports" hidden>
 <div class="hero"><h2>Study report</h2><button id="r-csv">Download CSV</button></div>
-<div class="row"><button data-r="week">This week</button><button data-r="lastweek">Last week</button><button data-r="month">This month</button><button data-r="lastmonth">Last month</button><button data-r="all">All time</button></div>
+<div class="row"><button data-r="today">Today</button><button data-r="yesterday">Yesterday</button><button data-r="week">This week</button><button data-r="lastweek">Last week</button><button data-r="month">This month</button><button data-r="lastmonth">Last month</button><button data-r="all">All time</button></div>
 <div id="r-body" aria-live="polite"></div>
 </div>
 </div></div>
@@ -82,6 +83,7 @@ const $=id=>document.getElementById(id);
 <script src="app.js"></script>
 <script src="play.js"></script>
 <script src="road.js"></script>
+<script src="plan.js"></script>
 <script>
 const TR=['Python','R','SQL','Hadoop','Spark','Cloud','Projects'];
 const WHERE={Python:'Run it in Jupyter or Google Colab, then compare with the expected output.',R:'Run it in RStudio or Posit Cloud (needs dplyr, tidyr), then compare.',SQL:'Runs right here in SQLite. Other databases differ slightly.',Hadoop:'',Spark:'Run it in Colab after pip install pyspark, then compare.',Cloud:'Practise locally first; no cloud account is connected to this page.',Projects:'Build it in your own notebook and paste your plan or code here.'};
@@ -145,7 +147,7 @@ function parts(e){const box=$('parts'),ch=e.of||e,list=ch.practices||[];box.hidd
  box.replaceChildren(...[ch,...list.map((p,i)=>practiceItem(ch,i))].map((x,i)=>{const b=el('button',i?'Practice '+i:'Lesson example',prog[x.id]?.done?'done':'');b.setAttribute('aria-pressed',x.id===e.id);b.onclick=()=>open(x);return b}))}
 function open(e){
  cur=e;parts(e);$('title').textContent=e.title;$('meta').textContent=e.track+' · '+e.skill+' · level '+e.level;$('task').textContent=e.task;
- lesson(e);setMode(e.of?'own':'shadow');$('data').textContent=dataText(e);$('hint').textContent=e.hint;$('sol').textContent=e.sol;
+ if(window.planLesson)planLesson(e);lesson(e);setMode(e.of?'own':'shadow');$('data').textContent=dataText(e);$('hint').textContent=e.hint;$('sol').textContent=e.sol;
  ['dd','expd','hd','sd'].forEach(i=>$(i).open=false);$('ld').open=true;
  if(!e.book){$('expd').hidden=!e.exp;$('exp').textContent=e.exp}$('out').replaceChildren();lastRun='';
  const isSql=e.book?e.lang==='sql':e.track==='SQL',kind=runKind(e);stopCode();
